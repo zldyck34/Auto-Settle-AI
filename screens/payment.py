@@ -41,7 +41,7 @@ def show_demo_note():
 def _show_payout_form(claim):
     """For a claim agreed in the chat."""
     with st.container(key="offer"):
-        st.markdown(f'<div class="amount"><h2>{tr("Agreed amount", "तय राशि")}</h2><strong>{inr(claim["amount"])}</strong></div>', unsafe_allow_html=True)
+        st.markdown(cards.offer_dial(tr("Agreed amount", "तय राशि"), claim["amount"], claim), unsafe_allow_html=True)
         upi_id = upi_input()
         if st.button(tr(f"Get {inr(claim['amount'])}", f"{inr(claim['amount'])} पाएं"), type="primary", key="pay", width="stretch") and check_upi(upi_id):
             pay(claim, upi_id)

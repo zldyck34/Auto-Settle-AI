@@ -69,23 +69,19 @@ def _scroll_up_on_new_step(status):
 
 def _show_photo_step(settings):
     with st.container(key="hero"):
-        text, picture = st.columns([1.05, 1], gap=None)
+        picture, form = st.columns([1.1, 1], gap="large", vertical_alignment="center")
         cover = st.empty()
-        with text:
+        with form, st.container(key="upload"):
             upload = _show_upload(settings, cover)
         with picture:
             _show_picture(upload)
-    other_ways, examples = st.columns([1, 1.9], gap="large")
-    with examples, st.container(key="examples"):
+    with st.container(key="examples"):
+        st.markdown("### " + tr("Or try an example", "या कोई उदाहरण आज़माएं"))
         _show_examples(settings)
-    with other_ways:
-        st.markdown(f'''<div class="aside"><h2>{tr("No photo with you?", "अभी फोटो नहीं है?")}</h2><p>{tr("Try an example, or describe the damage in words.", "कोई उदाहरण आज़माएं, या नुकसान के बारे में बताएं।")}</p></div>''', unsafe_allow_html=True)
-        _show_manual_entry(settings)
+    _show_manual_entry(settings)
 
 
 def _show_upload(settings, cover):
-    st.markdown(f'''<h1>{tr("Dented? Get a cash offer.", "डेंट लगा? नकद प्रस्ताव पाइए।")}</h1>
-<p class="lead">{tr("Add one clear photo. We price the repair and you decide. If we are unsure, a person checks it.", "एक साफ़ फोटो डालें। हम मरम्मत की कीमत बताएंगे, फ़ैसला आपका। संदेह हो तो कोई व्यक्ति जाँच करेगा।")}</p>''', unsafe_allow_html=True)
     if is_hindi():  # Streamlit has no setting for the text inside the upload box
         st.markdown(UPLOAD_BOX_HINDI, unsafe_allow_html=True)
     upload = st.file_uploader(tr("Photo or short video of the damage", "नुकसान की फोटो या छोटा वीडियो"), type=["jpg", "jpeg", "png", "webp", "mp4", "mov"])
@@ -101,9 +97,10 @@ def _show_upload(settings, cover):
 
 
 def _show_picture(upload):
-    """The visitor's own photo once there is one; an example until then."""
+    """The headline, replaced by the visitor's own photo once there is one."""
     if upload is None:
-        st.markdown(f'<img class="hero-photo" src="{file_url(SAMPLE_CASES["sample_bumper"]["path"])}" alt="">', unsafe_allow_html=True)
+        st.markdown(f'''<div class="headline"><h1>{tr("Show the damage. See your offer.", "नुकसान दिखाइए। प्रस्ताव देखिए।")}</h1>
+<p>{tr("One clear photo is enough. If we are unsure, a person checks it.", "एक साफ़ फोटो काफ़ी है। संदेह हो तो कोई व्यक्ति जाँच करेगा।")}</p></div>''', unsafe_allow_html=True)
     elif upload.type.startswith("video"):
         st.video(upload)
     else:
@@ -144,7 +141,7 @@ def _start_sample_case(settings, key, case):
 
 
 def _show_manual_entry(settings):
-    with st.expander(tr("Describe the damage", "नुकसान बताएं")):
+    with st.expander(tr("No photo? Describe the damage", "फोटो नहीं है? नुकसान बताएं")):
         parts = st.multiselect(tr("Damaged parts", "खराब हिस्से"), list(core.PARTS), ["bumper"], format_func=_labels(core.PARTS, PARTS_HI).get)
         damage = st.selectbox(tr("Kind of damage", "किस तरह का नुकसान"), list(core.TYP), format_func=_labels(core.TYP, DAMAGE_HI).get)
         severity = st.selectbox(tr("How bad is it?", "कितना नुकसान है?"), list(core.SEV), format_func=_labels(core.SEV, SEVERITY_HI).get)

@@ -30,7 +30,7 @@ def show(claim, settings):
 
 
 def _show_cash_offer(claim):
-    st.markdown(f'<div class="amount"><h2>{tr("Your cash offer", "आपका नकद प्रस्ताव")}</h2><strong>{inr(claim["offer"])}</strong></div>', unsafe_allow_html=True)
+    st.markdown(cards.offer_dial(tr("Cash offer", "नकद प्रस्ताव"), claim["offer"], claim), unsafe_allow_html=True)
     upi_id = payment.upi_input()
     if st.button(tr(f"Accept {inr(claim['offer'])}", f"{inr(claim['offer'])} स्वीकार करें"), type="primary", key="accept", width="stretch") and payment.check_upi(upi_id):
         claim["status"] = "settled"

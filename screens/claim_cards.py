@@ -41,6 +41,16 @@ def _row(label, value, css=""):
     return f'<div class="{css}"><dt>{label}</dt><dd>{value}</dd></div>'
 
 
+def offer_dial(title, amount, claim):
+    """A speedometer: how much of the claim value the cash amount is."""
+    share = min(1, amount / claim["net"]) if claim["net"] else 0
+    arc = "M14 104A90 90 0 0 1 194 104"
+    note = tr(f"{share:.0%} of your claim value", f"आपके दावे के मूल्य का {share:.0%}")
+    return (f'<div class="dial"><svg viewBox="0 0 208 114" aria-hidden="true"><path class="track" d="{arc}"/>'
+            f'<path class="reading" pathLength="100" stroke-dasharray="{share * 100:.0f} 200" d="{arc}"/></svg>'
+            f'<div><h2>{title}</h2><strong>{inr(amount)}</strong></div><p>{note}</p></div>')
+
+
 def show_insurer_details(claim, rails):
     garage_bill, depreciation = _full_garage_bill(claim)
     rows = [
