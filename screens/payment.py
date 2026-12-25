@@ -9,18 +9,23 @@ import claims_db
 from core import inr
 from language import tr
 from screens import claim_cards as cards
+from screens import claim_details
 
 DEMO_UPI_ID = "rahul.demo@okhdfcbank"
 UPI_ID_FORMAT = r"[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}"
 
 
-def show(claim):
+def show(claim, settings):
     _, middle, _ = st.columns([1, 1.6, 1])
     with middle:
         if st.session_state.get("receipt"):
             _show_receipt(st.session_state.receipt)
         else:
             _show_payout_form(claim)
+    claim_details.show(claim, settings.rails)
+    if settings.is_admin:
+        with st.expander("Insurer details"):
+            cards.show_insurer_details(claim, settings.rails)
 
 
 def upi_input():
@@ -53,8 +58,9 @@ def pay(claim, upi_id):
     """Simulated: no money moves."""
     amount = claim["amount"]
     saved = claim["gross"] - amount
+    seconds = time.time() - claim["started"]
     hidden_upi_id = "**" + upi_id[2:]
-    claims_db.update_claim(st.session_state.cid, state="Paid after approval" if claim.get("approved") else "Auto-settled", detail="SETTLED", paid=amount, saved=saved)
+    claims_db.update_claim(st.session_state.cid, state="Paid after approval" if claim.get("approved") else "Auto-settled", detail="SETTLED", paid=amount, saved=saved, seconds=seconds)
     claims_db.log("PAYOUT", f"Simulated UPI transfer of {inr(amount)} to {hidden_upi_id}")
     st.session_state.receipt = {
         "id": "TXN" + hashlib.sha1(f"{st.session_state.cid}{time.time()}".encode()).hexdigest()[:10].upper(),
@@ -63,6 +69,7 @@ def pay(claim, upi_id):
         "to": hidden_upi_id,
         "amt": amount,
         "garage": claim["gross"],
+        "seconds": seconds,
     }
 
 

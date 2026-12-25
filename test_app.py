@@ -203,3 +203,22 @@ def test_every_chat_reply_has_hindi(page):
             reply = re.sub(english, hindi, reply)
         assert not re.search(r"[A-Za-z]{2,}", reply), reply
         assert re.findall(r"₹\d+(?:,\d+)*", reply) == amounts
+
+
+def test_customer_can_pick_the_model(page, monkeypatch):
+    used = []
+    monkeypatch.setattr(vision, "analyse_image", lambda jpeg, cfg=None: used.append(cfg["model"]) or {"part": "door", "type": "dent", "severity": "minor", "confidence": 90})
+    page.session_state["profiles"] = {"A": {"model": "model-a"}, "B": {"model": "model-b"}}
+    page.run()
+    page.get("file_uploader")[0].set_value(("car.jpg", PHOTO, "image/jpeg"))
+    page.run()
+    page.selectbox(key="customer_model").set_value("B").run()
+    click(page, "analyse")
+    assert used == ["model-b"]
+
+
+def test_claim_shows_the_full_detail(page):
+    click(page, "btn_sample_door")
+    text = text_of(page)
+    for shown in ("92%", "₹8,295", "−₹817", "−₹1,000", "₹6,478", "₹4,859 to ₹5,830", "₹3,672", "₹1,600", "70%", "Insurer saves ₹3,436 (41%)", "₹6,219 and ₹6,737"):
+        assert shown in text, shown

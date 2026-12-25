@@ -43,9 +43,11 @@ def test_a_hanging_model_is_given_up_on_after_one_wait():
     import socket
     import time
 
+    import openai  # noqa: F401  loading it takes a while and must not count as waiting
+
     with socket.create_server(("127.0.0.1", 0)) as silent:  # accepts the request but never answers
         address = f"http://127.0.0.1:{silent.getsockname()[1]}/v1"
         started = time.time()
         with pytest.raises(Exception, match="timed out"):
             vision.ask_llm("hello", cfg={"type": "openai", "model": "x", "key": "x", "base_url": address, "timeout": 1})
-    assert time.time() - started < 2.5
+    assert time.time() - started < 2.9

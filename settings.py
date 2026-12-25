@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import streamlit as st
 
 import vision
+from language import tr
 
 DEFAULT_RAILS = {"lo": .75, "hi": .90, "step": .04, "max_rounds": 3, "min_conf": 70, "cap": 25000}
 DEFAULT_POLICY = {"active": True, "limit": 50000, "excess": 1000, "age": 3, "claims": 0}
@@ -22,11 +23,22 @@ class Settings:
     backup_models: list = field(default_factory=list)  # tried in order if the first model fails
 
 
+def _configured_models():
+    return {name: profile for name, profile in st.session_state.profiles.items() if profile is not None}
+
+
 def customer_settings():
-    """Default rules and the first AI model; the other models are backups, since customers don't pick one."""
-    profiles = st.session_state.profiles
-    configured = [profile for profile in profiles.values() if profile is not None] or [None]
-    return Settings(configured[0], DEFAULT_RAILS, DEFAULT_POLICY, backup_models=configured[1:])
+    """Default rules and the AI model the customer picked, or the first one. The other models are backups."""
+    models = _configured_models()
+    chosen = models.pop(st.session_state.get("customer_model"), None) or (models.pop(next(iter(models))) if models else None)
+    return Settings(chosen, DEFAULT_RAILS, DEFAULT_POLICY, backup_models=list(models.values()))
+
+
+def choose_model():
+    """Let the customer pick the AI model, if there is more than one."""
+    names = list(_configured_models())
+    if len(names) > 1:
+        st.selectbox(tr("AI model", "एआई मॉडल"), names, key="customer_model")
 
 
 def admin_password():

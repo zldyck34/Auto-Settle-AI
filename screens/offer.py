@@ -8,7 +8,7 @@ import core
 from core import inr
 from language import reply_text, tr
 from screens import claim_cards as cards
-from screens import payment
+from screens import claim_details, payment
 
 
 def show(claim, settings):
@@ -18,12 +18,11 @@ def show(claim, settings):
     with offer:
         with st.container(key="offer"):
             _show_cash_offer(claim)
-        with st.expander(tr("How we got this price", "यह कीमत कैसे निकली")):
-            st.markdown(cards.bill(claim), unsafe_allow_html=True)
         with st.expander(tr("Ask for more", "ज़्यादा राशि माँगें"), expanded=len(st.session_state.chat) > 1):
             _show_chat(claim, settings)
         with st.expander(tr("Repair at a garage instead", "इसके बजाय गैराज में मरम्मत")):
             _show_garage_option(claim)
+    claim_details.show(claim, settings.rails)
     if settings.is_admin:
         with st.expander("Insurer details"):
             cards.show_insurer_details(claim, settings.rails)
@@ -41,6 +40,8 @@ def _show_cash_offer(claim):
         payment.pay(claim, upi_id)
         st.rerun()
     payment.show_demo_note()
+    if not claim.get("approved"):
+        st.caption(tr("Passed the photo, policy and repeat-claim checks.", "फोटो, पॉलिसी और दोहरे दावे की जाँच में सही पाया गया।"))
 
 
 def _show_garage_option(claim):

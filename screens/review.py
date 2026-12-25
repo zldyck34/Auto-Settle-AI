@@ -3,6 +3,7 @@ import streamlit as st
 
 from language import reason_text, tr
 from screens import claim_cards as cards
+from screens import claim_details
 from screens.payment import start_over_button
 
 
@@ -22,6 +23,7 @@ def show(claim, settings):
             if st.button(tr("Check for a decision", "निर्णय देखें"), key="refresh", width="stretch"):  # a decision would have replaced this page
                 st.caption(tr("No decision yet. Please check again later.", "अभी कोई निर्णय नहीं हुआ है। कृपया बाद में फिर देखें।"))
         start_over_button()
+    claim_details.show(claim, settings.rails, has_offer=False)
     if settings.is_admin:
         with st.expander("Insurer details", expanded=True):
             cards.show_insurer_details(claim, settings.rails)

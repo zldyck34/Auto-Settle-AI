@@ -40,17 +40,20 @@ Automatic escalation to human surveyors triggers instantly upon:
 
 ### 4. 💳 One Step at a Time
 - The customer sees one screen per step: **photo → offer → paid**. The offer sits beside the photo, where each damaged part carries its repair price.
-- The price breakdown, bargaining chat and garage option open on request.
+- The bargaining chat and garage option open on request, and the full detail sits below.
 - UPI payment is simulated. A demo UPI ID (`rahul.demo@okhdfcbank`) is filled in, and a receipt can be downloaded.
 - Every claim has a number such as `C4-7KQ2`. Customers use it to come back, see the adjuster's decision and accept an approved offer.
 
-### 5. 📊 Garage Bill Comparison for the Insurer
-- *Insurer details* on a claim shows the garage bill with new parts (door demo: ₹8,295) and what the cash offer (₹4,859) saves against it (**₹3,436, 41%**), with AI confidence, risk score and the approved range.
+### 5. 📊 Full Detail Under Every Claim
+- **What the AI found:** each part with its damage and severity, the AI's notes, and a certainty meter with the minimum needed for an instant offer.
+- **Money summary and part table:** garage bill, age reduction, policy share, approved range, and the parts, labour and share of each damaged part.
+- **Cash now or garage repair:** bars comparing the garage bill (door demo: ₹8,295) with the cash offer (₹4,859), a saving of **₹3,436 (41%)** for the insurer.
+- The receipt and dashboard show the real time from claim to payment.
 
 ### 6. 🔍 Claims Desk for the Adjuster
 - Claims waiting for a decision come first, with the photo (when available), the reasons and *Approve* / *Decline*.
 - Below them: totals, a breakdown by outcome and a filterable list of all claims.
-- Offer limits, policy details and the AI model are set in *Rules and AI models*. Customers don't choose a model: the first one in the secrets is used, and the others are tried if it fails.
+- Offer limits, policy details and the AI model are set in *Rules and AI models*. Customers can also pick the AI model when uploading. If it fails, the others are tried.
 
 ### 7. 🌐 English and Hindi
 - One button switches every customer screen, chat reply and receipt between **English** and **हिंदी**. Chat replies are translated by fixed text, not by AI, so amounts can't change.
@@ -100,7 +103,7 @@ Automatic escalation to human surveyors triggers instantly upon:
 
 You can test the full pipeline directly on the **[Live Deployed App](https://auto-settle-ng434.streamlit.app/)**:
 
-1. **Get paid:** under *Or try an example*, press **Try this** on *Bumper scrape* (offer ₹471) or *Door dent* (offer ₹4,859). Open *How we got this price*, then press **Accept**.
+1. **Get paid:** under *Or try an example*, press **Try this** on *Bumper scrape* (offer ₹471) or *Door dent* (offer ₹4,859). Scroll down for the full price detail, then press **Accept**.
 2. **Bargain:** start *Door dent* again, open *Ask for more* and ask for a higher amount.
 3. **See a claim go to a person:** press **Try this** on *Front crash*. The app makes no offer and explains why.
 4. **Decide as the insurer:** press **Insurer login**, enter the admin password, and approve or decline the claim on the *Claims desk*.

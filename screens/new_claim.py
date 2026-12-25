@@ -16,6 +16,7 @@ from sample_cases import SAMPLE_CASES
 from screens import my_claims, offer, payment, review
 from screens.loading import checking_photo
 from screens.photo_view import file_url, image_url
+from settings import choose_model
 
 SECONDS_BEFORE_NEXT_MODEL = 25
 _last_failure = {}  # AI model name: when it last failed, shared by all visitors
@@ -38,7 +39,7 @@ def show(settings):
     elif status == "negotiating":
         offer.show(claim, settings)
     elif status == "settled":
-        payment.show(claim)
+        payment.show(claim, settings)
     else:
         review.show(claim, settings)
 
@@ -66,7 +67,7 @@ def _scroll_up_on_new_step(status):
         return
     st.session_state.last_step = status
     with holder:
-        components.html("<script>const main = window.parent.document.querySelector('[data-testid=\"stMain\"]'); if (main) main.scrollTop = 0;</script>", height=0)
+        components.html(f"<!-- {status} --><script>const main = window.parent.document.querySelector('[data-testid=\"stMain\"]'); if (main) main.scrollTop = 0;</script>", height=0)  # the comment makes the browser run it again for each step
 
 
 # The photo step
@@ -98,6 +99,8 @@ def _show_upload(settings, cover):
         _show_photo_quality(photo_quality(upload.getvalue()))
     names = {"auto": tr("Find it for me", "आप ही पहचानें"), **_labels(core.PARTS, PARTS_HI)}
     part = st.selectbox(tr("Which part is damaged?", "कौन सा हिस्सा खराब हुआ है?"), list(names), format_func=names.get)
+    if not settings.is_admin:
+        choose_model()
     if st.button(tr("Get my offer", "मेरा प्रस्ताव दिखाएं"), type="primary", width="stretch", key="analyse"):
         _analyse_upload(settings, upload, part, cover)
     return upload
@@ -122,12 +125,13 @@ def _show_photo_quality(quality):
     if quality is None:
         return
     if quality >= 75:
-        level, text = "good", tr("Clear photo", "फोटो साफ़ है")
+        level, text = "good", tr("Clear photo", "फोटो साफ़ है") + f" ({quality}%)"
     elif quality >= 50:
-        level, text = "wait", tr("Usable photo. A sharper one may give a better result.", "फोटो चल जाएगी। ज़्यादा साफ़ फोटो से बेहतर नतीजा मिल सकता है।")
+        level, text = "wait", tr("Usable photo. A sharper one may give a better result.", "फोटो चल जाएगी। ज़्यादा साफ़ फोटो से बेहतर नतीजा मिल सकता है।") + f" ({quality}%)"
     else:
-        level, text = "stop", tr("This photo looks blurry or too dark. Try taking it again.", "फोटो धुंधली या अंधेरी लगती है। दोबारा लेकर देखें।")
+        level, text = "stop", tr("This photo looks blurry or too dark. Try taking it again.", "फोटो धुंधली या अंधेरी लगती है। दोबारा लेकर देखें।") + f" ({quality}%)"
     st.markdown(f'<p class="note {level}">{text}</p>', unsafe_allow_html=True)
+    st.caption(tr("Measured from sharpness and brightness.", "साफ़ी और रोशनी से मापा गया।"))
 
 
 def _show_examples(settings):
@@ -170,6 +174,7 @@ def _show_manual_entry(settings):
 
 
 def _analyse_upload(settings, upload, claimed, cover):
+    started = time.time()
     try:
         photo, jpeg = to_jpeg(upload.getvalue(), upload.type.startswith("video"))
         with checking_photo(cover, tr("Checking your photo", "आपकी फोटो की जाँच हो रही है"),
@@ -181,7 +186,7 @@ def _analyse_upload(settings, upload, claimed, cover):
             claims_db.log("AI_VISION", json.dumps(finding))
         st.session_state.img = (photo, finding.get("box"))
         st.session_state.active_sample_key = None
-        _start_claim(settings, finding, claimed, flags)
+        _start_claim(settings, finding, claimed, flags, started)
         claims_db.remember_photo(fingerprint)
         st.rerun()
     except Exception as e:
@@ -222,9 +227,10 @@ def _failed_recently(model):
     return time.time() - _last_failure.get(_name(model), 0) < 600
 
 
-def _start_claim(settings, finding, claimed, flags=()):
+def _start_claim(settings, finding, claimed, flags=(), started=None):
     """Price the damage, open the chat with an offer (or escalate), and queue the claim for the insurer."""
     claim = core.assess(finding, claimed, settings.policy, settings.rails, flags)
+    claim["started"] = started or time.time()
     st.session_state.claim = claim
     st.session_state.chat = []
     st.session_state.receipt = None

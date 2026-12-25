@@ -7,8 +7,9 @@ import streamlit as st
 
 import claims_db
 from core import inr
-from language import tr
+from language import PARTS_HI, tr, word
 from sample_cases import SAMPLE_CASES
+from screens.claim_details import duration
 from screens.photo_view import damage_photo, file_url
 
 # state saved in claims_db: (English, Hindi, colour)
@@ -73,7 +74,7 @@ def _show_claim_photo(entry):
     sample = SAMPLE_CASES.get(entry.get("sample_key"))
     if "img" in st.session_state and _is_open_claim(entry["id"]):
         photo, whole_photo_box = st.session_state.img
-        st.markdown(damage_photo(photo, st.session_state.claim["items"], whole_photo_box, frames=True), unsafe_allow_html=True)
+        st.markdown(damage_photo(photo, st.session_state.claim["items"], whole_photo_box), unsafe_allow_html=True)
     elif sample and os.path.exists(sample["path"]):
         st.markdown(f'<div class="photo"><img src="{file_url(sample["path"])}" alt="{escape(sample["title"])}"></div>', unsafe_allow_html=True)
     else:
@@ -90,19 +91,19 @@ def _count(queue, state):
 def _show_totals(queue):
     st.markdown("### " + tr("All claims", "सभी दावे"))
     instant = _count(queue, "Auto-settled")
+    times = [entry["seconds"] for entry in queue if entry.get("state") == "Auto-settled" and "seconds" in entry]
     facts = [
         (tr("Claims", "दावे"), len(queue)),
         (tr("Paid without a person", "बिना व्यक्ति के भुगतान"), f"{instant / len(queue):.0%}"),
+        (tr("Average time to payment", "भुगतान तक औसत समय"), duration(sum(times) / len(times)) if times else "–"),
         (tr("Total paid", "कुल भुगतान"), inr(sum(entry.get("paid", 0) for entry in queue))),
         (tr("Saved against repair estimates", "मरम्मत अनुमान से बचत"), inr(sum(entry.get("saved", 0) for entry in queue))),
     ]
     cells = "".join(f"<div><dt>{label}</dt><dd>{value}</dd></div>" for label, value in facts)
-    bar = ""
-    for state, (english, hindi, colour) in STATES.items():
-        count = _count(queue, state)
-        if count:
-            bar += f'<div class="{colour}" style="flex:{count}"><b>{count}</b> {tr(english, hindi)}</div>'
-    st.markdown(f'<dl class="facts">{cells}</dl><div class="split">{bar}</div>', unsafe_allow_html=True)
+    counts = {state: _count(queue, state) for state in STATES}
+    bars = "".join(f'<div class="row"><span>{tr(english, hindi)}</span><div class="track"><i class="{colour}" style="width:{counts[state] / max(1, *counts.values()):.0%}"></i></div><b>{counts[state]}</b></div>'
+                   for state, (english, hindi, colour) in STATES.items())
+    st.markdown(f'<dl class="facts">{cells}</dl><div class="compare outcomes"><h3>{tr("Claims by outcome", "नतीजे के अनुसार दावे")}</h3>{bars}</div>', unsafe_allow_html=True)
 
 
 def _show_all_claims(queue):
@@ -120,7 +121,14 @@ def _claim_row(entry):
     english, hindi, colour = STATES.get(state, (state, state, "open"))
     paid = entry.get("paid", 0)
     money = tr(f"Paid {inr(paid)}", f"भुगतान {inr(paid)}") if paid else tr(f"Worth {inr(entry.get('net', 0))}", f"मूल्य {inr(entry.get('net', 0))}")
-    return f'<div><b>{escape(entry["id"])}</b><span class="state {colour}">{escape(tr(english, hindi))}</span><b>{money}</b></div>'
+    return f'<div><b>{escape(entry["id"])}</b><span class="state {colour}">{escape(tr(english, hindi))}</span><p>{escape(_detail(entry))}</p><b>{money}</b></div>'
+
+
+def _detail(entry):
+    """What was damaged, and why the claim needed a person."""
+    parts = ", ".join(dict.fromkeys(word(i["part"], PARTS_HI) for i in entry.get("claim", {}).get("items", [])))
+    detail = entry.get("detail", "")
+    return f"{parts}. {detail.removeprefix('ESCALATED: ')}" if detail.startswith("ESCALATED: ") else parts
 
 
 def _show_reset():
