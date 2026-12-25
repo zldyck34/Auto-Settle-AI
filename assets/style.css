@@ -117,6 +117,8 @@
 .stApp .notice.stop h2{color:var(--stop)}
 .notice p{margin:0}.notice ul{margin:.6rem 0 0;padding-left:1.2rem}.notice li{font-weight:600}
 
+.keep{color:var(--soft);margin:0 0 .25rem}.keep b{color:var(--light);font-size:1.3rem;font-weight:700;display:block}
+
 /* Paid */
 .paid{background:var(--panel);border-radius:22px;padding:2.1rem 1.5rem 1.7rem;text-align:center}
 .paid svg{width:68px;height:68px;border-radius:50%;background:var(--good);display:block;margin:0 auto .9rem}

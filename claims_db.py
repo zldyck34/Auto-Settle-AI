@@ -4,9 +4,11 @@ Every visitor of a running app shares this file; it is meant for demos, not real
 """
 import json
 import os
+import secrets
 import time
 
 DB = "claims_db.json"
+CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L, which are easy to mix up
 
 
 def empty():
@@ -42,12 +44,17 @@ def log(event, detail):
 
 
 def add_claim(claim, sample_key):
-    """Put a new claim in the adjuster's queue and return its id."""
+    """Put a new claim in the adjuster's queue. Returns its id and the number the customer uses to come back.
+
+    The random ending stops people from opening each other's claims by counting up.
+    """
     db = load()
     claim_id = f"C{len(db['queue']) + 1}"
     escalated = claim["status"] == "escalated"
+    code = f"{claim_id}-" + "".join(secrets.choice(CODE_LETTERS) for _ in range(4))
     db["queue"].append({
         "id": claim_id,
+        "code": code,
         "state": "Needs review" if escalated else "Open",
         "detail": "ESCALATED: " + "; ".join(claim["flags"]) if escalated else "Negotiating",
         "net": claim["net"],
@@ -55,9 +62,15 @@ def add_claim(claim, sample_key):
         "paid": 0,
         "claimed": claim["claimed"],
         "sample_key": sample_key,
+        "claim": claim,
     })
     save(db)
-    return claim_id
+    return claim_id, code
+
+
+def find_by_code(code):
+    code = code.strip().upper()
+    return next((entry for entry in load()["queue"] if code and entry.get("code") == code), None)
 
 
 def update_claim(claim_id, **changes):

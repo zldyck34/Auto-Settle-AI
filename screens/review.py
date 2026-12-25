@@ -18,6 +18,9 @@ def show(claim, settings):
             _show_message("wait", tr("A person will check this claim", "इस दावे की जाँच कोई व्यक्ति करेगा"),
                           tr("No offer has been made yet. Here is why:", "अभी कोई प्रस्ताव नहीं दिया गया है। कारण:"),
                           list(dict.fromkeys(reason_text(flag) for flag in claim["flags"])))
+            st.markdown(f'<p class="keep">{tr("Keep your claim number to come back later:", "बाद में लौटने के लिए अपनी दावा संख्या रखें:")} <b>{st.session_state.code}</b></p>', unsafe_allow_html=True)
+            if st.button(tr("Check for a decision", "निर्णय देखें"), key="refresh", width="stretch"):  # a decision would have replaced this page
+                st.caption(tr("No decision yet. Please check again later.", "अभी कोई निर्णय नहीं हुआ है। कृपया बाद में फिर देखें।"))
         start_over_button()
     if settings.is_admin:
         with st.expander("Insurer details", expanded=True):

@@ -42,6 +42,7 @@ Automatic escalation to human surveyors triggers instantly upon:
 - The customer sees one screen per step: **photo → offer → paid**. The offer sits beside the photo, where each damaged part carries its repair price.
 - The price breakdown, bargaining chat and garage option open on request.
 - UPI payment is simulated. A demo UPI ID (`rahul.demo@okhdfcbank`) is filled in, and a receipt can be downloaded.
+- Every claim has a number such as `C4-7KQ2`. Customers use it to come back, see the adjuster's decision and accept an approved offer.
 
 ### 5. 📊 Garage Bill Comparison for the Insurer
 - *Insurer details* on a claim shows the garage bill with new parts (door demo: ₹8,295) and what the cash offer (₹4,859) saves against it (**₹3,436, 41%**), with AI confidence, risk score and the approved range.

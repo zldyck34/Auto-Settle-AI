@@ -9,7 +9,7 @@ from screens.photo_view import damage_photo
 
 
 def show_damage(claim, show_prices=True):
-    st.markdown(f'<div class="claim-head">{tr("Claim", "दावा")} <b>{escape(str(st.session_state.get("cid", "")))}</b></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="claim-head">{tr("Claim", "दावा")} <b>{escape(st.session_state.get("code", ""))}</b></div>', unsafe_allow_html=True)
     if "img" in st.session_state:
         photo, whole_photo_box = st.session_state.img
         st.markdown(damage_photo(photo, claim["items"], whole_photo_box, show_prices), unsafe_allow_html=True)

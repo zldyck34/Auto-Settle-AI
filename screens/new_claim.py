@@ -13,7 +13,7 @@ import vision
 from language import DAMAGE_HI, PARTS_HI, SEVERITY_HI, is_hindi, tr, word
 from photos import MAX_SIZE, photo_quality, to_jpeg
 from sample_cases import SAMPLE_CASES
-from screens import offer, payment, review
+from screens import my_claims, offer, payment, review
 from screens.loading import checking_photo
 from screens.photo_view import file_url, image_url
 
@@ -28,6 +28,7 @@ UPLOAD_BOX_HINDI = """<style>
 
 
 def show(settings):
+    my_claims.sync()
     claim = st.session_state.get("claim")
     status = claim["status"] if claim else None
     _show_progress(status)
@@ -79,10 +80,12 @@ def _show_photo_step(settings):
             upload = _show_upload(settings, cover)
         with picture:
             _show_picture(upload)
+    my_claims.show_list()
     with st.container(key="examples"):
         st.markdown("### " + tr("Or try an example", "या कोई उदाहरण आज़माएं"))
         _show_examples(settings)
     _show_manual_entry(settings)
+    my_claims.show_lookup()
 
 
 def _show_upload(settings, cover):
@@ -231,7 +234,8 @@ def _start_claim(settings, finding, claimed, flags=()):
     else:
         st.session_state.chat.append(("assistant", core.opening(claim)))
         claims_db.log("OFFER", f"opening {core.inr(claim['offer'])}")
-    st.session_state.cid = claims_db.add_claim(claim, st.session_state.get("active_sample_key"))
+    st.session_state.cid, st.session_state.code = claims_db.add_claim(claim, st.session_state.get("active_sample_key"))
+    my_claims.remember(st.session_state.code)
 
 
 def friendly_error(error):

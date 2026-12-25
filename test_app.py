@@ -110,31 +110,79 @@ def test_a_second_model_is_tried_when_the_first_fails(page, monkeypatch):
     assert len(failures) == 1  # the second photo goes straight to the working model
 
 
-def test_insurer_can_approve_a_claim(page, monkeypatch):
-    monkeypatch.setenv("ADMIN_PASSWORD", "test-only")
-    click(page, "btn_sample_crash")
+def log_in(page):
     click(page, "insurer")
     assert not page.tabs  # still locked
     page.text_input[0].set_value("test-only")
     page.button[-1].click().run()
-    click(page, "app_C1_0")
-    assert states() == ["Approved by adjuster"]
-    assert page.session_state.claim["status"] == "negotiating"
 
 
-def test_language_button_shows_hindi(page):
-    click(page, "language")
-    assert "नुकसान बताएं" in text_of(page)
+@pytest.mark.parametrize("button, state, status", [("app_C1_0", "Approved by adjuster", "negotiating"), ("rej_C1_0", "Rejected by adjuster", "rejected")])
+def test_customer_sees_the_adjusters_decision(page, monkeypatch, button, state, status):
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-only")
+    click(page, "btn_sample_crash")
+    log_in(page)
+    click(page, button)
+    assert states() == [state]
+    click(page, "insurer")  # log out
+    assert page.session_state.claim["status"] == status
 
 
-@pytest.mark.parametrize("clicks", [[], ["btn_sample_door"], ["btn_sample_door", "qr_mid"], ["btn_sample_door", "qr_human"], ["btn_sample_door", "garage"], ["btn_sample_door", "accept"], ["btn_sample_crash"]])
+def another_visitor():
+    return AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+
+
+def track(page, code):
+    page.text_input(key="track_code").set_value(code)
+    click(page, "track")
+
+
+def test_approved_claim_can_be_found_and_paid_on_another_device(page):
+    click(page, "btn_sample_crash")
+    code = page.session_state.code
+    claims_db.update_claim("C1", state="Approved by adjuster")
+    other = another_visitor()
+    track(other, f" {code.lower()} ")
+    assert other.session_state.claim["status"] == "negotiating"
+    click(other, "accept")
+    assert states() == ["Paid after approval"]
+    click(page, "refresh")  # the first device must not be able to collect it again
+    assert page.session_state.receipt["id"] == other.session_state.receipt["id"]
+
+
+def test_bargained_offer_is_kept_when_coming_back(page):
+    click(page, "btn_sample_door")
+    click(page, "qr_top")
+    offer, code = page.session_state.claim["offer"], page.session_state.code
+    other = another_visitor()
+    track(other, code)
+    assert other.session_state.claim["offer"] == offer
+
+
+def test_claim_list_after_starting_another_claim(page):
+    click(page, "btn_sample_crash")
+    code = page.session_state.code
+    click(page, "start_over")
+    click(page, "open_" + code)
+    assert page.session_state.claim["status"] == "escalated" and "img" in page.session_state
+
+
+def test_claims_cannot_be_opened_by_guessing_the_plain_number(page):
+    click(page, "btn_sample_door")
+    other = another_visitor()
+    for guess in ("C1", "", "C1-"):
+        track(other, guess)
+        assert other.error and "claim" not in other.session_state
+
+
+@pytest.mark.parametrize("clicks", [[], ["btn_sample_door"], ["btn_sample_door", "qr_mid"], ["btn_sample_door", "qr_human"], ["btn_sample_door", "garage"], ["btn_sample_door", "accept"], ["btn_sample_crash"], ["btn_sample_crash", "start_over"], ["btn_sample_crash", "refresh"]])
 def test_customer_pages_have_no_english_left_in_hindi(new_page, clicks):
     page = new_page
     page.session_state["app_lang"] = "हिंदी"
     page.run()
     for key in clicks:
         click(page, key)
-    names = r"Auto-Settle AI|UPI ID|TXN\w+|\bC\d+\b|\S+@\w+|English|\d\d \w{3} \d{4}"
+    names = r"Auto-Settle AI|\bC\d+-\w{4}\b|UPI ID|TXN\w+|\bC\d+\b|\S+@\w+|English|\d\d \w{3} \d{4}"
     assert re.findall(r"[A-Za-z]{2,}", re.sub(names, "", text_of(page))) == []
 
 

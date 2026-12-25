@@ -30,6 +30,8 @@ def show(claim, settings):
 
 
 def _show_cash_offer(claim):
+    if claim.get("approved"):
+        st.markdown(f'<p class="note good">{tr("A person checked and approved your claim.", "एक व्यक्ति ने जाँच कर आपका दावा स्वीकृत किया।")}</p>', unsafe_allow_html=True)
     st.markdown(cards.offer_dial(tr("Cash offer", "नकद प्रस्ताव"), claim["offer"], claim), unsafe_allow_html=True)
     upi_id = payment.upi_input()
     if st.button(tr(f"Accept {inr(claim['offer'])}", f"{inr(claim['offer'])} स्वीकार करें"), type="primary", key="accept", width="stretch") and payment.check_upi(upi_id):

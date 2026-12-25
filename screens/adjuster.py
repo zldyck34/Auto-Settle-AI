@@ -17,6 +17,7 @@ STATES = {
     "Open": ("Offer made", "प्रस्ताव दिया", "open"),
     "Auto-settled": ("Paid automatically", "अपने-आप भुगतान", "good"),
     "Approved by adjuster": ("Approved by adjuster", "सर्वेयर द्वारा स्वीकृत", "good"),
+    "Paid after approval": ("Paid after approval", "स्वीकृति के बाद भुगतान", "good"),
     "Rejected by adjuster": ("Declined by adjuster", "सर्वेयर द्वारा अस्वीकृत", "stop"),
 }
 
@@ -50,9 +51,9 @@ def _show_review(entry, i):
                     f'<dl class="bill"><div class="sum"><dt>{tr("Claim value", "दावे का मूल्य")}</dt><dd>{inr(entry.get("net", 0))}</dd></div></dl>', unsafe_allow_html=True)
         approve, decline = st.columns(2)
         if approve.button(tr("Approve", "स्वीकृत करें"), key=f"app_{claim_id}_{i}", type="primary", width="stretch"):
-            _decide(claim_id, "approved", status="negotiating", flags=[])
+            _decide(claim_id, "approved")
         if decline.button(tr("Decline", "अस्वीकार करें"), key=f"rej_{claim_id}_{i}", width="stretch"):
-            _decide(claim_id, "rejected", status="rejected")
+            _decide(claim_id, "rejected")
 
 
 def _is_open_claim(claim_id):
@@ -60,11 +61,10 @@ def _is_open_claim(claim_id):
     return bool(st.session_state.get("claim")) and st.session_state.get("cid") == claim_id
 
 
-def _decide(claim_id, decision, **claim_changes):
+def _decide(claim_id, decision):
+    """The customer's page picks the decision up from the saved state."""
     claims_db.update_claim(claim_id, state=f"{decision.title()} by adjuster")
     claims_db.log("ADJUSTER", f"{claim_id} {decision}")
-    if _is_open_claim(claim_id):
-        st.session_state.claim.update(claim_changes)
     st.rerun()
 
 

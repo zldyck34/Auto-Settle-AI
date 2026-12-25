@@ -54,11 +54,11 @@ def pay(claim, upi_id):
     amount = claim["amount"]
     saved = claim["gross"] - amount
     hidden_upi_id = "**" + upi_id[2:]
-    claims_db.update_claim(st.session_state.cid, state="Auto-settled", detail="SETTLED", paid=amount, saved=saved)
+    claims_db.update_claim(st.session_state.cid, state="Paid after approval" if claim.get("approved") else "Auto-settled", detail="SETTLED", paid=amount, saved=saved)
     claims_db.log("PAYOUT", f"Simulated UPI transfer of {inr(amount)} to {hidden_upi_id}")
     st.session_state.receipt = {
         "id": "TXN" + hashlib.sha1(f"{st.session_state.cid}{time.time()}".encode()).hexdigest()[:10].upper(),
-        "claim": st.session_state.cid,
+        "claim": st.session_state.code,
         "ts": time.strftime("%d %b %Y, %H:%M:%S"),
         "to": hidden_upi_id,
         "amt": amount,
@@ -74,6 +74,6 @@ def _show_receipt(receipt):
 
 def start_over_button():
     if st.button(tr("Start another claim", "नया दावा शुरू करें"), key="start_over", type="primary", width="stretch"):
-        for key in ("claim", "receipt", "img"):
+        for key in ("claim", "receipt", "img", "code"):
             st.session_state.pop(key, None)
         st.rerun()
