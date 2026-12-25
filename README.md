@@ -119,16 +119,15 @@ You can test the full pipeline directly on the **[Live Deployed App](https://aut
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/namang34/Auto-Settle-AI.git
+git clone https://github.com/zldyck34/Auto-Settle-AI.git
 cd Auto-Settle-AI
 
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Configure API keys (Optional - app runs offline demos without any keys)
-# Copy secrets.toml.example to .streamlit/secrets.toml and add keys:
-# GEMINI_API_KEY = "..."
-# GROQ_API_KEY = "..."
+# 3. Configure an AI model (Optional - app runs offline demos without any keys)
+# Copy secrets.toml.example to .streamlit/secrets.toml and put your key in api_key.
+# To open the insurer pages, also add this line at the very top: ADMIN_PASSWORD = "choose-one"
 
 # 4. Launch the application
 streamlit run app.py
@@ -137,7 +136,23 @@ streamlit run app.py
 ### Running Automated Test Suite
 The deterministic valuation and safety guardrails are covered by pytest:
 ```bash
-pytest test_core.py -v
+pytest -v
+```
+
+### Where Things Are
+```text
+app.py              starts the app and picks the tabs
+core.py             pricing rules, safety checks and negotiation
+vision.py           asks the AI about the photo and reads its reply
+claims_db.py        saves claims and the audit trail
+photos.py           photo quality, resizing and damage boxes
+settings.py         default rules, AI models from secrets, admin password
+language.py         English / Hindi switch
+sample_cases.py     the three offline demo claims
+screens/            one file per page, plus the top bar, login and HTML cards
+assets/style.css    page design
+samples/            demo photos
+test_*.py           tests
 ```
 
 ---
@@ -145,5 +160,5 @@ pytest test_core.py -v
 ## 👥 Confluentia Applied ML Hackathon — Team
 * **Track:** Applied Machine Learning
 * **Milestone:** Milestone 2
-* **Repository:** [github.com/namang34/Auto-Settle-AI](https://github.com/namang34/Auto-Settle-AI)
+* **Repository:** [github.com/zldyck34/Auto-Settle-AI](https://github.com/zldyck34/Auto-Settle-AI)
 * **Live Deployment:** [auto-settle-ng434.streamlit.app](https://auto-settle-ng434.streamlit.app/)
