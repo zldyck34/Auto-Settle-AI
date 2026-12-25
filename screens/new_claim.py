@@ -13,8 +13,8 @@ from language import DAMAGE_HI, PARTS_HI, SEVERITY_HI, is_hindi, tr, word
 from photos import MAX_SIZE, photo_quality, to_jpeg
 from sample_cases import SAMPLE_CASES
 from screens import offer, payment, review
-from screens.loading import car_loading
-from screens.photo_view import file_url
+from screens.loading import checking_photo
+from screens.photo_view import file_url, image_url
 
 UPLOAD_BOX_HINDI = """<style>
 [data-testid="stFileUploaderDropzone"] button p,[data-testid="stFileUploaderDropzoneInstructions"] span{font-size:0}
@@ -51,7 +51,7 @@ def _show_progress(status):
     for i, name in enumerate(steps):
         state = "done" if i < current else "now" if i == current else ""
         cells += f'<li class="{state}"{" aria-current=step" if i == current else ""}>{name}</li>'
-    st.markdown(f'<ol class="road">{cells}</ol>', unsafe_allow_html=True)
+    st.markdown(f'<ol class="steps">{cells}</ol>', unsafe_allow_html=True)
 
 
 def _scroll_up_on_new_step(status):
@@ -68,33 +68,46 @@ def _scroll_up_on_new_step(status):
 
 
 def _show_photo_step(settings):
-    st.markdown(f'''<div class="sign"><h1>{tr("Show us the damage. Get a cash offer.", "नुकसान दिखाइए। नकद प्रस्ताव पाइए।")}</h1>
-<p>{tr("Add one clear photo of your car. If anything is uncertain, a person checks your claim instead.", "अपनी कार की एक साफ़ फोटो डालें। कुछ भी अनिश्चित हो तो आपका दावा कोई व्यक्ति जाँचेगा।")}</p></div>''', unsafe_allow_html=True)
-    own_photo, examples = st.columns([1.15, 1], gap="large")
-    with own_photo, st.container(key="own_photo"):
-        st.markdown("### " + tr("Your car", "आपकी कार"))
-        _show_upload(settings)
-        _show_manual_entry(settings)
+    with st.container(key="hero"):
+        text, picture = st.columns([1.05, 1], gap=None)
+        cover = st.empty()
+        with text:
+            upload = _show_upload(settings, cover)
+        with picture:
+            _show_picture(upload)
+    other_ways, examples = st.columns([1, 1.9], gap="large")
     with examples, st.container(key="examples"):
-        st.markdown("### " + tr("Or try an example", "या कोई उदाहरण आज़माएं"))
         _show_examples(settings)
+    with other_ways:
+        st.markdown(f'''<div class="aside"><h2>{tr("No photo with you?", "अभी फोटो नहीं है?")}</h2><p>{tr("Try an example, or describe the damage in words.", "कोई उदाहरण आज़माएं, या नुकसान के बारे में बताएं।")}</p></div>''', unsafe_allow_html=True)
+        _show_manual_entry(settings)
 
 
-def _show_upload(settings):
-    upload = st.file_uploader(tr("Photo or short video of the damage", "नुकसान की फोटो या छोटा वीडियो"), type=["jpg", "jpeg", "png", "webp", "mp4", "mov"])
+def _show_upload(settings, cover):
+    st.markdown(f'''<h1>{tr("Dented? Get a cash offer.", "डेंट लगा? नकद प्रस्ताव पाइए।")}</h1>
+<p class="lead">{tr("Add one clear photo. We price the repair and you decide. If we are unsure, a person checks it.", "एक साफ़ फोटो डालें। हम मरम्मत की कीमत बताएंगे, फ़ैसला आपका। संदेह हो तो कोई व्यक्ति जाँच करेगा।")}</p>''', unsafe_allow_html=True)
     if is_hindi():  # Streamlit has no setting for the text inside the upload box
         st.markdown(UPLOAD_BOX_HINDI, unsafe_allow_html=True)
+    upload = st.file_uploader(tr("Photo or short video of the damage", "नुकसान की फोटो या छोटा वीडियो"), type=["jpg", "jpeg", "png", "webp", "mp4", "mov"])
     if upload is None:
-        return
-    if upload.type.startswith("video"):
-        st.video(upload)
-    else:
-        st.image(upload, width="stretch")
+        return None
+    if not upload.type.startswith("video"):
         _show_photo_quality(photo_quality(upload.getvalue()))
     names = {"auto": tr("Find it for me", "आप ही पहचानें"), **_labels(core.PARTS, PARTS_HI)}
     part = st.selectbox(tr("Which part is damaged?", "कौन सा हिस्सा खराब हुआ है?"), list(names), format_func=names.get)
     if st.button(tr("Get my offer", "मेरा प्रस्ताव दिखाएं"), type="primary", width="stretch", key="analyse"):
-        _analyse_upload(settings, upload, part)
+        _analyse_upload(settings, upload, part, cover)
+    return upload
+
+
+def _show_picture(upload):
+    """The visitor's own photo once there is one; an example until then."""
+    if upload is None:
+        st.markdown(f'<img class="hero-photo" src="{file_url(SAMPLE_CASES["sample_bumper"]["path"])}" alt="">', unsafe_allow_html=True)
+    elif upload.type.startswith("video"):
+        st.video(upload)
+    else:
+        st.image(upload, width="stretch")
 
 
 def _labels(words, hindi_words):
@@ -116,9 +129,8 @@ def _show_photo_quality(quality):
 def _show_examples(settings):
     for column, (key, case) in zip(st.columns(len(SAMPLE_CASES)), SAMPLE_CASES.items()):
         with column:
-            title = tr(case["title"], case["title_hi"])
-            st.markdown(f'<div class="example"><img src="{file_url(case["path"])}" alt=""><b>{title}</b><p>{tr(case["desc"], case["desc_hi"])}</p></div>', unsafe_allow_html=True)
-            if st.button(tr("Try this", "आज़माएं"), key="btn_" + key, help=title, width="stretch"):
+            st.markdown(f'<div class="example"><img src="{file_url(case["path"])}" alt=""></div>', unsafe_allow_html=True)
+            if st.button(tr(case["title"], case["title_hi"]), key="btn_" + key, help=tr(case["desc"], case["desc_hi"]), width="stretch"):
                 _start_sample_case(settings, key, case)
 
 
@@ -132,7 +144,7 @@ def _start_sample_case(settings, key, case):
 
 
 def _show_manual_entry(settings):
-    with st.expander(tr("No photo? Describe the damage", "फोटो नहीं है? नुकसान बताएं")):
+    with st.expander(tr("Describe the damage", "नुकसान बताएं")):
         parts = st.multiselect(tr("Damaged parts", "खराब हिस्से"), list(core.PARTS), ["bumper"], format_func=_labels(core.PARTS, PARTS_HI).get)
         damage = st.selectbox(tr("Kind of damage", "किस तरह का नुकसान"), list(core.TYP), format_func=_labels(core.TYP, DAMAGE_HI).get)
         severity = st.selectbox(tr("How bad is it?", "कितना नुकसान है?"), list(core.SEV), format_func=_labels(core.SEV, SEVERITY_HI).get)
@@ -153,10 +165,12 @@ def _show_manual_entry(settings):
         st.rerun()
 
 
-def _analyse_upload(settings, upload, claimed):
+def _analyse_upload(settings, upload, claimed, cover):
     try:
-        with car_loading(tr("Looking at your photo. This usually takes 10 to 20 seconds.", "आपकी फोटो देखी जा रही है। इसमें आमतौर पर 10 से 20 सेकंड लगते हैं।")):
-            photo, jpeg = to_jpeg(upload.getvalue(), upload.type.startswith("video"))
+        photo, jpeg = to_jpeg(upload.getvalue(), upload.type.startswith("video"))
+        with checking_photo(cover, tr("Checking your photo", "आपकी फोटो की जाँच हो रही है"),
+                            tr("The AI looks for damage twice, then fixed rules set the price. This usually takes 10 to 20 seconds.", "एआई दो बार नुकसान खोजता है, फिर तय नियमों से कीमत निकलती है। इसमें आमतौर पर 10 से 20 सेकंड लगते हैं।"),
+                            image_url(photo)):
             fingerprint = hashlib.sha256(jpeg).hexdigest()
             flags = ["Duplicate photo: this image was already submitted"] if claims_db.is_known_photo(fingerprint) else []
             finding = _describe_damage(jpeg, settings)
@@ -172,7 +186,7 @@ def _analyse_upload(settings, upload, claimed):
             st.error(friendly_error(e))
             st.code(str(e))
         else:
-            st.error(tr("We couldn't check this photo just now. Try again in a minute, use another photo, or describe the damage below.",
+            st.error(tr("We couldn't check this photo just now. Try again in a minute, use another photo, or describe the damage in words.",
                         "अभी यह फोटो जाँची नहीं जा सकी। एक मिनट बाद फिर कोशिश करें, दूसरी फोटो डालें, या नीचे नुकसान बताएं।"))
 
 

@@ -2,11 +2,12 @@
 import streamlit as st
 
 from language import is_hindi, switch_language, tr
+from screens.logo import LOGO
 
 
 def show():
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
-        st.markdown('<div class="plate brand"><i>IND</i><b>Auto-Settle AI</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="brand">{LOGO}<b>Auto-Settle AI</b></div>', unsafe_allow_html=True)
         with st.container(key="topbar_actions", horizontal=True, horizontal_alignment="right", gap="small"):
             st.button("English" if is_hindi() else "हिंदी", key="language", on_click=switch_language)
             if st.session_state.get("admin_on"):

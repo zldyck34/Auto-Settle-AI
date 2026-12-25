@@ -8,12 +8,8 @@ from language import DAMAGE_HI, PARTS_HI, SEVERITY_HI, tr, word
 from screens.photo_view import damage_photo
 
 
-def claim_plate(claim_id):
-    return f'<div class="plate"><i>IND</i><b>{escape(str(claim_id))}</b></div>'
-
-
 def show_damage(claim, show_prices=True):
-    st.markdown(f'<div class="claim-head"><span>{tr("Claim", "दावा")}</span>{claim_plate(st.session_state.get("cid", ""))}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="claim-head">{tr("Claim", "दावा")} <b>{escape(str(st.session_state.get("cid", "")))}</b></div>', unsafe_allow_html=True)
     if "img" in st.session_state:
         photo, whole_photo_box = st.session_state.img
         st.markdown(damage_photo(photo, claim["items"], whole_photo_box, show_prices), unsafe_allow_html=True)

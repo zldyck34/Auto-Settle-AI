@@ -119,7 +119,7 @@ def test_insurer_can_approve_a_claim(page, monkeypatch):
 
 def test_language_button_shows_hindi(page):
     click(page, "language")
-    assert "आपकी कार" in text_of(page)
+    assert "नुकसान बताएं" in text_of(page)
 
 
 @pytest.mark.parametrize("clicks", [[], ["btn_sample_door"], ["btn_sample_door", "qr_mid"], ["btn_sample_door", "qr_human"], ["btn_sample_door", "garage"], ["btn_sample_door", "accept"], ["btn_sample_crash"]])
@@ -129,7 +129,7 @@ def test_customer_pages_have_no_english_left_in_hindi(new_page, clicks):
     page.run()
     for key in clicks:
         click(page, key)
-    names = r"IND|Auto-Settle AI|UPI ID|TXN\w+|\bC\d+\b|\S+@\w+|English|\d\d \w{3} \d{4}"
+    names = r"Auto-Settle AI|UPI ID|TXN\w+|\bC\d+\b|\S+@\w+|English|\d\d \w{3} \d{4}"
     assert re.findall(r"[A-Za-z]{2,}", re.sub(names, "", text_of(page))) == []
 
 

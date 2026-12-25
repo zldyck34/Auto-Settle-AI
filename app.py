@@ -5,11 +5,14 @@ import streamlit as st
 
 from language import tr
 from screens import adjuster, admin_login, compare_models, how_it_works, new_claim, top_bar
+from screens.loading import opening_html
 from settings import customer_settings, load_model_profiles
 
-st.set_page_config(page_title="Auto-Settle AI", page_icon="🚗", layout="wide", initial_sidebar_state="collapsed")
-css = (Path(__file__).parent / "assets" / "style.css").read_text(encoding="utf-8")
-st.markdown(f"<style>\n{css}</style>", unsafe_allow_html=True)
+ASSETS = Path(__file__).parent / "assets"
+
+st.set_page_config(page_title="Auto-Settle AI", page_icon=str(ASSETS / "icon.png"), layout="wide", initial_sidebar_state="collapsed")
+css = (ASSETS / "style.css").read_text(encoding="utf-8")
+st.markdown(f"<style>\n{css}</style>{opening_html()}", unsafe_allow_html=True)
 load_model_profiles()
 
 

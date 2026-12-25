@@ -9,7 +9,6 @@ import claims_db
 from core import inr
 from language import tr
 from sample_cases import SAMPLE_CASES
-from screens.claim_cards import claim_plate
 from screens.photo_view import damage_photo, file_url
 
 # state saved in claims_db: (English, Hindi, colour)
@@ -46,9 +45,8 @@ def _show_review(entry, i):
     with photo:
         _show_claim_photo(entry)
     with decision:
-        st.markdown(claim_plate(claim_id), unsafe_allow_html=True)
         reasons = entry.get("detail", "Human review required").removeprefix("ESCALATED: ").split("; ")
-        st.markdown(f'<h4>{tr("Why it needs you", "आपकी ज़रूरत क्यों है")}</h4><ul class="reasons">{"".join(f"<li>{escape(r)}</li>" for r in reasons)}</ul>'
+        st.markdown(f'<h4>{tr("Claim", "दावा")} {escape(claim_id)}</h4><ul class="reasons">{"".join(f"<li>{escape(r)}</li>" for r in reasons)}</ul>'
                     f'<dl class="bill"><div class="sum"><dt>{tr("Claim value", "दावे का मूल्य")}</dt><dd>{inr(entry.get("net", 0))}</dd></div></dl>', unsafe_allow_html=True)
         approve, decline = st.columns(2)
         if approve.button(tr("Approve", "स्वीकृत करें"), key=f"app_{claim_id}_{i}", type="primary", width="stretch"):
@@ -75,7 +73,7 @@ def _show_claim_photo(entry):
     sample = SAMPLE_CASES.get(entry.get("sample_key"))
     if "img" in st.session_state and _is_open_claim(entry["id"]):
         photo, whole_photo_box = st.session_state.img
-        st.markdown(damage_photo(photo, st.session_state.claim["items"], whole_photo_box), unsafe_allow_html=True)
+        st.markdown(damage_photo(photo, st.session_state.claim["items"], whole_photo_box, frames=True), unsafe_allow_html=True)
     elif sample and os.path.exists(sample["path"]):
         st.markdown(f'<div class="photo"><img src="{file_url(sample["path"])}" alt="{escape(sample["title"])}"></div>', unsafe_allow_html=True)
     else:
@@ -122,7 +120,7 @@ def _claim_row(entry):
     english, hindi, colour = STATES.get(state, (state, state, "open"))
     paid = entry.get("paid", 0)
     money = tr(f"Paid {inr(paid)}", f"भुगतान {inr(paid)}") if paid else tr(f"Worth {inr(entry.get('net', 0))}", f"मूल्य {inr(entry.get('net', 0))}")
-    return f'<div>{claim_plate(entry["id"])}<span class="state {colour}">{escape(tr(english, hindi))}</span><b>{money}</b></div>'
+    return f'<div><b>{escape(entry["id"])}</b><span class="state {colour}">{escape(tr(english, hindi))}</span><b>{money}</b></div>'
 
 
 def _show_reset():

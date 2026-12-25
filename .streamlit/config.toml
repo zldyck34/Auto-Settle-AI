@@ -1,16 +1,17 @@
 [theme]
 base = "light"
-primaryColor = "#0B4EA2"
-backgroundColor = "#EDF1F6"
+primaryColor = "#12402F"
+backgroundColor = "#F2F5EF"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14202E"
-borderColor = "#C3CDD9"
-baseRadius = "8px"
+textColor = "#12291F"
+borderColor = "#D3DDCF"
+baseRadius = "14px"
+buttonRadius = "full"
 showWidgetBorder = true
-font = "Anek, sans-serif"
+font = "Poppins, sans-serif"
 
 [client]
 toolbarMode = "viewer"
 
 [server]
-enableStaticServing = true  # serves the font in static/
+enableStaticServing = true  # serves the fonts in static/

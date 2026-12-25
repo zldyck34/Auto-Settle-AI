@@ -142,7 +142,7 @@ language.py         English / Hindi text, chat replies and reasons
 sample_cases.py     the three offline demo claims
 screens/            one file per step or page, plus the top bar and login
 assets/style.css    page design
-static/             the Anek Devanagari font (SIL Open Font License)
+static/             the Poppins font, for English and Hindi (SIL Open Font License)
 samples/            demo photos
 test_*.py           tests
 ```
