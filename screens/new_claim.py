@@ -1,104 +1,146 @@
-"""The "New claim" page: photo in, AI findings out, and a new claim started from them."""
+"""A claim from photo to payment. Shows one step at a time: photo, offer, paid."""
 import hashlib
 import json
-import os
 
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 import claims_db
 import core
 import vision
-from language import tr
+from language import DAMAGE_HI, PARTS_HI, SEVERITY_HI, is_hindi, tr, word
 from photos import MAX_SIZE, photo_quality, to_jpeg
 from sample_cases import SAMPLE_CASES
-from screens.claim_result import show_claim
+from screens import offer, payment, review
 from screens.loading import car_loading
+from screens.photo_view import file_url
 
-# (part, English label, Hindi label)
-PART_OPTIONS = [
-    ("auto", "🤖 Unsure · Let AI Auto-Detect (Recommended)", "🤖 निश्चित नहीं · AI द्वारा स्वतः पहचानें (अनुशंसित)"),
-    ("bumper", "🚗 Front / Rear Bumper", "🚗 बम्पर (Bumper)"),
-    ("door", "🚪 Side Door Panel", "🚪 दरवाज़ा (Door Panel)"),
-    ("fender", "🛡️ Fender / Quarter Panel", "🛡️ फेंडर (Fender)"),
-    ("headlight", "💡 Headlight / Fog Light", "💡 हेडलाइट (Headlight)"),
-    ("bonnet", "🚘 Bonnet / Engine Hood", "🚘 बोनट (Hood)"),
-    ("windshield", "🪟 Windshield / Glass", "🪟 विंडशील्ड (Windshield)"),
-    ("mirror", "🪞 Side View Mirror", "🪞 साइड मिरर (Mirror)"),
-    ("taillight", "🚨 Taillight / Brake Light", "🚨 बैक लाइट (Taillight)"),
-    ("boot", "📦 Boot / Trunk Lid", "📦 डिक्की (Trunk)"),
-    ("grille", "🏁 Front Grille", "🏁 ग्रिल (Grille)"),
-    ("wheel", "🛞 Wheel Rim / Alloy", "🛞 पहिया रिम (Wheel)"),
-]
-PART_LABELS = {part: (english, hindi) for part, english, hindi in PART_OPTIONS}
+UPLOAD_BOX_HINDI = """<style>
+[data-testid="stFileUploaderDropzone"] button p,[data-testid="stFileUploaderDropzoneInstructions"] span{font-size:0}
+[data-testid="stFileUploaderDropzone"] button p::after{content:"फ़ाइल चुनें";font-size:1rem}
+[data-testid="stFileUploaderDropzoneInstructions"] span:last-of-type::after{content:"फोटो या वीडियो, अधिकतम 200 MB";font-size:.9rem}
+</style>"""
 
 
 def show(settings):
-    left, right = st.columns([1, 1.1], gap="large")
-    with left, st.container(border=True):
-        st.markdown(f"#### {tr('① Capture the damage', '① क्षति की फोटो अपलोड करें')}")
-        upload, claimed, analyse = _upload_form()
-        _sample_case_buttons(settings, upload)
-        _manual_entry(settings, claimed)
-    with right, st.container(border=True):
-        st.markdown(f"#### {tr('Your photo', 'आपकी फोटो')}")
-        _show_photo(upload)
-
-    if analyse and upload:
-        _analyse_upload(settings, upload, claimed)
-    if st.session_state.get("claim"):
-        st.divider()
-        show_claim(st.session_state.claim, settings)
+    claim = st.session_state.get("claim")
+    status = claim["status"] if claim else None
+    _show_progress(status)
+    _scroll_up_on_new_step(status)
+    if claim is None:
+        _show_photo_step(settings)
+    elif status == "negotiating":
+        offer.show(claim, settings)
+    elif status == "settled":
+        payment.show(claim)
+    else:
+        review.show(claim, settings)
 
 
-def _upload_form():
-    upload = st.file_uploader(tr("Photo or short video of the damage", "क्षति की फोटो या छोटा वीडियो"), type=["jpg", "jpeg", "png", "webp", "mp4", "mov"])
-    claimed = st.selectbox(
-        tr("Which part is damaged?", "कौन सा हिस्सा क्षतिग्रस्त है?"),
-        list(PART_LABELS),
-        format_func=lambda part: tr(*PART_LABELS[part]),
-        index=0,
-    )
-    if claimed == "auto":
-        st.caption(tr("✨ **Smart Auto-Detect Active:** Unsure about vehicle panel names? The AI vision model will automatically inspect and identify all damaged parts directly from your photo.",
-                      "✨ **स्मार्ट डिटेक्शन सक्रिय:** वाहन के पुर्जों को लेकर अनिश्चित हैं? एआई मॉडल आपकी फोटो से सभी क्षतिग्रस्त भागों की स्वतः पहचान करेगा।"))
-    analyse = st.button(tr("Analyse damage", "क्षति का विश्लेषण करें"), type="primary", disabled=upload is None)
-    return upload, claimed, analyse
+def _show_progress(status):
+    middle = tr("Person checks", "व्यक्ति द्वारा जाँच") if status in ("escalated", "rejected") else tr("Offer", "प्रस्ताव")
+    steps = [tr("Photo", "फोटो"), middle, tr("Paid", "भुगतान")]
+    if status is None:
+        current = 0
+    elif status == "settled":
+        current = 3 if st.session_state.get("receipt") else 2
+    else:
+        current = 1
+    cells = ""
+    for i, name in enumerate(steps):
+        state = "done" if i < current else "now" if i == current else ""
+        cells += f'<li class="{state}"{" aria-current=step" if i == current else ""}>{name}</li>'
+    st.markdown(f'<ol class="road">{cells}</ol>', unsafe_allow_html=True)
 
 
-def _sample_case_buttons(settings, upload):
-    nothing_started = not st.session_state.get("claim") and not upload
-    with st.expander(tr("⚡ Pre-filled sample cases (Instant 1-Click Demo)", "⚡ पूर्व-भरे नमूना केस (तुरंत 1-क्लिक डेमो)"), expanded=nothing_started):
-        st.caption(tr("Works 100% offline with bundled photos — 1-click end-to-end demo flow.", "ऑफ़लाइन तस्वीरों के साथ तुरंत काम करता है — बिना एपीआई 1-क्लिक डेमो।"))
-        for column, (key, case) in zip(st.columns(len(SAMPLE_CASES)), SAMPLE_CASES.items()):
-            with column:
-                if os.path.exists(case["path"]):
-                    st.image(case["path"], width="stretch")
-                title = tr(case["title"], case["title_hi"]).split(":", 1)[-1].strip()  # without the "Demo 1:" prefix
-                st.markdown(f"<div style='font-size:0.80rem;font-weight:700;margin:3px 0 1px;line-height:1.2'>{title}</div>", unsafe_allow_html=True)
-                st.caption(tr(case["desc"], case["desc_hi"]))
-                if st.button(tr("Run Demo", "डेमो चलाएं"), key="btn_" + key, type="secondary", width="stretch"):
-                    _start_sample_case(settings, key, case)
+def _scroll_up_on_new_step(status):
+    """Each step replaces the last one, so without this a phone would stay scrolled halfway down."""
+    holder = st.container(key="scroll_up")  # always present, so the panels below keep their open or closed state
+    if st.session_state.get("last_step") == status:
+        return
+    st.session_state.last_step = status
+    with holder:
+        components.html("<script>const main = window.parent.document.querySelector('[data-testid=\"stMain\"]'); if (main) main.scrollTop = 0;</script>", height=0)
+
+
+# The photo step
+
+
+def _show_photo_step(settings):
+    st.markdown(f'''<div class="sign"><h1>{tr("Show us the damage. Get a cash offer.", "नुकसान दिखाइए। नकद प्रस्ताव पाइए।")}</h1>
+<p>{tr("Add one clear photo of your car. If anything is uncertain, a person checks your claim instead.", "अपनी कार की एक साफ़ फोटो डालें। कुछ भी अनिश्चित हो तो आपका दावा कोई व्यक्ति जाँचेगा।")}</p></div>''', unsafe_allow_html=True)
+    own_photo, examples = st.columns([1.15, 1], gap="large")
+    with own_photo, st.container(key="own_photo"):
+        st.markdown("### " + tr("Your car", "आपकी कार"))
+        _show_upload(settings)
+        _show_manual_entry(settings)
+    with examples, st.container(key="examples"):
+        st.markdown("### " + tr("Or try an example", "या कोई उदाहरण आज़माएं"))
+        _show_examples(settings)
+
+
+def _show_upload(settings):
+    upload = st.file_uploader(tr("Photo or short video of the damage", "नुकसान की फोटो या छोटा वीडियो"), type=["jpg", "jpeg", "png", "webp", "mp4", "mov"])
+    if is_hindi():  # Streamlit has no setting for the text inside the upload box
+        st.markdown(UPLOAD_BOX_HINDI, unsafe_allow_html=True)
+    if upload is None:
+        return
+    if upload.type.startswith("video"):
+        st.video(upload)
+    else:
+        st.image(upload, width="stretch")
+        _show_photo_quality(photo_quality(upload.getvalue()))
+    names = {"auto": tr("Find it for me", "आप ही पहचानें"), **_labels(core.PARTS, PARTS_HI)}
+    part = st.selectbox(tr("Which part is damaged?", "कौन सा हिस्सा खराब हुआ है?"), list(names), format_func=names.get)
+    if st.button(tr("Get my offer", "मेरा प्रस्ताव दिखाएं"), type="primary", width="stretch", key="analyse"):
+        _analyse_upload(settings, upload, part)
+
+
+def _labels(words, hindi_words):
+    return {w: word(w, hindi_words) for w in words}
+
+
+def _show_photo_quality(quality):
+    if quality is None:
+        return
+    if quality >= 75:
+        level, text = "good", tr("Clear photo", "फोटो साफ़ है")
+    elif quality >= 50:
+        level, text = "wait", tr("Usable photo. A sharper one may give a better result.", "फोटो चल जाएगी। ज़्यादा साफ़ फोटो से बेहतर नतीजा मिल सकता है।")
+    else:
+        level, text = "stop", tr("This photo looks blurry or too dark. Try taking it again.", "फोटो धुंधली या अंधेरी लगती है। दोबारा लेकर देखें।")
+    st.markdown(f'<p class="note {level}">{text}</p>', unsafe_allow_html=True)
+
+
+def _show_examples(settings):
+    for column, (key, case) in zip(st.columns(len(SAMPLE_CASES)), SAMPLE_CASES.items()):
+        with column:
+            title = tr(case["title"], case["title_hi"])
+            st.markdown(f'<div class="example"><img src="{file_url(case["path"])}" alt=""><b>{title}</b><p>{tr(case["desc"], case["desc_hi"])}</p></div>', unsafe_allow_html=True)
+            if st.button(tr("Try this", "आज़माएं"), key="btn_" + key, help=title, width="stretch"):
+                _start_sample_case(settings, key, case)
 
 
 def _start_sample_case(settings, key, case):
     photo = Image.open(case["path"]).convert("RGB")
     photo.thumbnail(MAX_SIZE)
     st.session_state.img = (photo, case["finding"].get("box"))
-    st.session_state.sample_active = case["path"]
     st.session_state.active_sample_key = key
     _start_claim(settings, case["finding"], case["claimed"])
     st.rerun()
 
 
-def _manual_entry(settings, claimed):
-    with st.expander(tr("AI unavailable? Enter findings manually", "एआई अनुपलब्ध? मैन्युअल रूप से विवरण दर्ज करें")):
-        parts = st.multiselect(tr("Damaged parts", "क्षतिग्रस्त भाग"), list(core.PARTS), ["bumper"])
-        damage = st.selectbox(tr("Damage type", "क्षति का प्रकार"), list(core.TYP))
-        severity = st.selectbox(tr("Severity", "तीव्रता"), list(core.SEV))
-        confidence = st.slider(tr("Confidence %", "सटीकता %"), 0, 100, 85)
-        photo_clear = st.checkbox(tr("Photo is clear", "फोटो स्पष्ट है"), True)
-        if not st.button(tr("Use manual findings", "मैन्युअल विवरण उपयोग करें")) or not parts:
+def _show_manual_entry(settings):
+    with st.expander(tr("No photo? Describe the damage", "फोटो नहीं है? नुकसान बताएं")):
+        parts = st.multiselect(tr("Damaged parts", "खराब हिस्से"), list(core.PARTS), ["bumper"], format_func=_labels(core.PARTS, PARTS_HI).get)
+        damage = st.selectbox(tr("Kind of damage", "किस तरह का नुकसान"), list(core.TYP), format_func=_labels(core.TYP, DAMAGE_HI).get)
+        severity = st.selectbox(tr("How bad is it?", "कितना नुकसान है?"), list(core.SEV), format_func=_labels(core.SEV, SEVERITY_HI).get)
+        confidence, photo_clear = 85, True
+        if settings.is_admin:  # lets the insurer try out the safety checks
+            confidence = st.slider("AI confidence to simulate (%)", 0, 100, 85)
+            photo_clear = st.checkbox("Photo is clear", True)
+        if not st.button(tr("Get an offer from this", "इससे प्रस्ताव पाएं"), key="manual", disabled=not parts, width="stretch"):
             return
         finding = {
             "part": parts[0], "type": damage, "severity": severity, "confidence": confidence, "quality_ok": photo_clear,
@@ -107,55 +149,42 @@ def _manual_entry(settings, claimed):
         }
         st.session_state.active_sample_key = None
         st.session_state.pop("img", None)
-        _start_claim(settings, finding, claimed)
+        _start_claim(settings, finding, "auto")
         st.rerun()
-
-
-def _show_photo(upload):
-    sample = st.session_state.get("sample_active")
-    if upload is not None and upload.type.startswith("video"):
-        st.video(upload)
-    elif upload is not None:
-        st.image(upload, width=470)
-        _show_photo_quality(photo_quality(upload.getvalue()))
-    elif sample and os.path.exists(sample):
-        st.image(sample, width=470)
-        st.markdown(f'<span class="pill ok">⚡ {tr("Verified Sample Photo Loaded", "सत्यापित नमूना फोटो लोड की गई")}</span>', unsafe_allow_html=True)
-    else:
-        st.info(tr("Your photo will appear here once you upload it or load a sample case.", "फोटो अपलोड करने या नमूना केस लोड करने पर वह यहाँ दिखाई देगी।"))
-
-
-def _show_photo_quality(quality):
-    if quality is None:
-        return
-    if quality >= 75:
-        level, text = "ok", f"🟢 Photo quality: Verified & clear ({quality}%)"
-    elif quality >= 50:
-        level, text = "warn", f"🟡 Photo quality: Acceptable ({quality}%)"
-    else:
-        level, text = "bad", f"🔴 Blurry / low quality ({quality}%). Consider retaking"
-    st.markdown(f'<span class="pill {level}">{text}</span><div class="lbl" style="margin-top:4px">Measured from sharpness and exposure</div>', unsafe_allow_html=True)
 
 
 def _analyse_upload(settings, upload, claimed):
     try:
-        with car_loading("Analysing your photo. This usually takes 10 to 20 seconds..."):
+        with car_loading(tr("Looking at your photo. This usually takes 10 to 20 seconds.", "आपकी फोटो देखी जा रही है। इसमें आमतौर पर 10 से 20 सेकंड लगते हैं।")):
             photo, jpeg = to_jpeg(upload.getvalue(), upload.type.startswith("video"))
             fingerprint = hashlib.sha256(jpeg).hexdigest()
             flags = ["Duplicate photo: this image was already submitted"] if claims_db.is_known_photo(fingerprint) else []
-            finding = vision.analyse_image(jpeg, settings.model)
+            finding = _describe_damage(jpeg, settings)
             claims_db.log("AI_VISION", json.dumps(finding))
         st.session_state.img = (photo, finding.get("box"))
-        st.session_state.sample_active = None
         st.session_state.active_sample_key = None
         _start_claim(settings, finding, claimed, flags)
         claims_db.remember_photo(fingerprint)
         st.rerun()
     except Exception as e:
-        st.error(friendly_error(e) + " You can also try another photo, or use the manual option.")
         claims_db.log("AI_ERROR", str(e))
-        with st.expander("Technical details"):
+        if settings.is_admin:
+            st.error(friendly_error(e))
             st.code(str(e))
+        else:
+            st.error(tr("We couldn't check this photo just now. Try again in a minute, use another photo, or describe the damage below.",
+                        "अभी यह फोटो जाँची नहीं जा सकी। एक मिनट बाद फिर कोशिश करें, दूसरी फोटो डालें, या नीचे नुकसान बताएं।"))
+
+
+def _describe_damage(jpeg, settings):
+    """Ask the chosen AI model; if it fails, ask the backup models in turn."""
+    models = [settings.model, *settings.backup_models]
+    for model in models[:-1]:
+        try:
+            return vision.analyse_image(jpeg, model)
+        except Exception as e:
+            claims_db.log("AI_ERROR", f"Trying the next model: {e}")
+    return vision.analyse_image(jpeg, models[-1])
 
 
 def _start_claim(settings, finding, claimed, flags=()):
@@ -164,7 +193,6 @@ def _start_claim(settings, finding, claimed, flags=()):
     st.session_state.claim = claim
     st.session_state.chat = []
     st.session_state.receipt = None
-    st.session_state.balloons_shown = False
     claims_db.log("ESTIMATE", f"net={core.inr(claim['net'])} range={core.inr(claim['lo'])}-{core.inr(claim['hi'])} risk={claim['risk']}")
     if claim["status"] == "escalated":
         claims_db.log("DECISION", "ESCALATED: " + "; ".join(claim["flags"]))

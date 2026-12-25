@@ -1,0 +1,29 @@
+"""Shown when a claim goes to a person, or an adjuster has declined it."""
+import streamlit as st
+
+from language import reason_text, tr
+from screens import claim_cards as cards
+from screens.payment import start_over_button
+
+
+def show(claim, settings):
+    photo, message = st.columns([1.3, 1], gap="large")
+    with photo:
+        cards.show_damage(claim, show_prices=False)
+    with message:
+        if claim["status"] == "rejected":
+            _show_message("stop", tr("Your claim was declined", "आपका दावा अस्वीकार हुआ"),
+                          tr("A person reviewed this claim and decided that no payment is due.", "एक व्यक्ति ने इस दावे की जाँच की और तय किया कि भुगतान देय नहीं है।"))
+        else:
+            _show_message("wait", tr("A person will check this claim", "इस दावे की जाँच कोई व्यक्ति करेगा"),
+                          tr("No offer has been made yet. Here is why:", "अभी कोई प्रस्ताव नहीं दिया गया है। कारण:"),
+                          list(dict.fromkeys(reason_text(flag) for flag in claim["flags"])))
+        start_over_button()
+    if settings.is_admin:
+        with st.expander("Insurer details", expanded=True):
+            cards.show_insurer_details(claim, settings.rails)
+
+
+def _show_message(level, title, text, reasons=()):
+    cards_html = "".join(f"<li>{cards.escape(reason)}</li>" for reason in reasons)
+    st.markdown(f'<div class="notice {level}"><h2>{title}</h2><p>{text}</p>{f"<ul>{cards_html}</ul>" if reasons else ""}</div>', unsafe_allow_html=True)

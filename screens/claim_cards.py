@@ -1,162 +1,91 @@
-"""HTML for the claim page: tables, meters and cards. Nothing here changes a claim."""
+"""Pieces shared by the claim screens. Nothing here changes a claim."""
 from html import escape
 
 import streamlit as st
 
 from core import inr
-from language import tr
-from photos import SEVERITY_COLOURS
-
-PART_ICONS = {"bumper": "🚗", "door": "🚪", "mirror": "🪞", "headlight": "💡", "fender": "🚙", "bonnet": "🚘", "windshield": "🪟", "grille": "🔲", "wheel": "🛞", "taillight": "🔦", "boot": "🧳"}
-SEVERITY_LABELS = {"minor": "🟢 Minor", "moderate": "🟡 Moderate", "severe": "🔴 Severe"}
+from language import DAMAGE_HI, PARTS_HI, SEVERITY_HI, tr, word
+from screens.photo_view import damage_photo
 
 
-def _title(value):
-    return escape(str(value).title())
+def claim_plate(claim_id):
+    return f'<div class="plate"><i>IND</i><b>{escape(str(claim_id))}</b></div>'
 
 
-def full_garage_bill(claim):
+def show_damage(claim, show_prices=True):
+    st.markdown(f'<div class="claim-head"><span>{tr("Claim", "दावा")}</span>{claim_plate(st.session_state.get("cid", ""))}</div>', unsafe_allow_html=True)
+    if "img" in st.session_state:
+        photo, whole_photo_box = st.session_state.img
+        st.markdown(damage_photo(photo, claim["items"], whole_photo_box, show_prices), unsafe_allow_html=True)
+        if show_prices:
+            st.caption(tr("Repair cost of each damaged part", "हर खराब हिस्से की मरम्मत का खर्च"))
+    else:
+        st.markdown(f'<ul class="parts">{"".join(f"<li>{_item_name(i)}</li>" for i in claim["items"])}</ul>', unsafe_allow_html=True)
+
+
+def _item_name(item):
+    return f'<b>{escape(word(item["part"], PARTS_HI))}</b> {escape(word(item["type"], DAMAGE_HI).lower())}, {escape(word(item["severity"], SEVERITY_HI).lower())}'
+
+
+def bill(claim):
+    """From repair cost to cash offer, one line at a time."""
+    excess = min(claim["excess"], claim["gross"])
+    rows = "".join(_row(_item_name(i), inr(i["est"])) for i in claim["items"])
+    rows += _row(tr("Repair estimate", "मरम्मत का अनुमान"), inr(claim["gross"]), "sum")
+    rows += _row(tr("Your share under the policy", "पॉलिसी में आपका हिस्सा"), "−" + inr(excess))
+    rows += _row(tr("Claim value", "दावे का मूल्य"), inr(claim["net"]), "sum")
+    share = claim["offer"] / claim["net"] * 100 if claim["net"] else 0
+    rows += _row(tr(f"Cash offer now ({share:.0f}% of claim value)", f"अभी नकद प्रस्ताव (दावे के मूल्य का {share:.0f}%)"), inr(claim["offer"]), "sum total")
+    note = tr(f"Part prices include {claim['dep']:.0%} off for the car's age. Fixed rules set every figure, not the AI.",
+              f"पुर्जों की कीमत में कार की उम्र के लिए {claim['dep']:.0%} की कटौती शामिल है। हर राशि तय नियमों से निकलती है, एआई से नहीं।")
+    return f'<dl class="bill">{rows}</dl><p class="small">{note}</p>'
+
+
+def _row(label, value, css=""):
+    return f'<div class="{css}"><dt>{label}</dt><dd>{value}</dd></div>'
+
+
+def show_insurer_details(claim, rails):
+    garage_bill, depreciation = _full_garage_bill(claim)
+    rows = [
+        ("AI confidence", f"{claim['conf']}% (minimum {rails['min_conf']:.0f}%)"),
+        ("Risk score", f"{claim['risk']} of 100"),
+        ("Approved cash range", f"{inr(claim['lo'])} to {inr(claim['hi'])}"),
+        ("Estimate range", f"{inr(claim['band'][0])} to {inr(claim['band'][1])}"),
+        ("Parts and labour", f"{inr(claim['parts'])} + {inr(claim['labour'])}"),
+        ("Garage bill with new parts", inr(garage_bill)),
+        ("Taken off for the car's age", inr(depreciation)),
+        ("Saved against that garage bill", inr(max(0, garage_bill - (claim["amount"] or claim["offer"])))),
+    ]
+    facts = "".join(_row(label, value) for label, value in rows)
+    flags = "".join(f"<li>{escape(str(flag))}</li>" for flag in claim["flags"])
+    st.markdown(f'<dl class="bill">{facts}</dl>{f"<ul>{flags}</ul>" if flags else ""}', unsafe_allow_html=True)
+    if claim["notes"]:
+        st.caption(f"AI notes: {claim['notes']}")
+
+
+def _full_garage_bill(claim):
     """(repair bill with new parts, amount taken off for the car's age)"""
     depreciation = claim["parts"] / (1 - claim["dep"]) * claim["dep"] if claim["dep"] < 1 else 0
     return claim["gross"] + depreciation, depreciation
 
 
-def certainty_level(confidence, minimum):
-    """(css class, label) for an AI confidence score"""
-    if confidence >= max(85, minimum + 10):
-        return "ok", "High certainty"
-    if confidence >= minimum:
-        return "warn", "Moderate certainty"
-    return "bad", "Low certainty: needs review"
-
-
-def certainty_meter(confidence, minimum):
-    """A bar for the AI's confidence, with a mark at the minimum needed for instant settlement."""
-    level, label = certainty_level(confidence, minimum)
-    return (f'<div class="meter"><div class="meter-top"><span class="lbl">AI certainty</span><span class="meter-val {level}">{label} · {confidence}%</span></div>'
-            f'<div class="meter-track"><div class="meter-fill {level}" style="width:{confidence}%"></div><div class="meter-mark" style="left:{minimum}%" title="Minimum for instant settlement"></div></div>'
-            f'<div class="meter-foot">Marker: minimum {minimum:.0f}% needed for instant settlement</div></div>')
-
-
-def part_chips(items):
-    chips = ""
-    for i in items:
-        severity = SEVERITY_LABELS.get(i["severity"], escape(str(i["severity"])))
-        chips += f'<span class="chip">{PART_ICONS.get(i["part"], "🔧")} <b>{_title(i["part"])}</b> <i>|</i> {_title(i["type"])} <i>|</i> {severity}</span>'
-    return chips
-
-
-def part_table(claim):
-    """Where every rupee of the repair estimate comes from."""
-    rows = "".join(_part_row(i, claim["gross"] or 1) for i in claim["items"])
-    excess = min(claim["excess"], claim["gross"])
-    return ('<table class="ptable"><thead><tr><th>Part</th><th>Damage</th><th>Severity</th><th class="n">Parts</th><th class="n">Labour</th><th class="n">Estimate</th><th>Share</th></tr></thead><tbody>' + rows +
-            f'<tr class="tot"><td colspan="5">Repair estimate (parts after {claim["dep"]*100:.0f}% depreciation + labour)</td><td class="n">{inr(claim["gross"])}</td><td></td></tr>'
-            f'<tr><td colspan="5">Less policy excess</td><td class="n">−{inr(excess)}</td><td></td></tr>'
-            f'<tr class="tot"><td colspan="5">Net claim value</td><td class="n">{inr(claim["net"])}</td><td></td></tr></tbody></table>')
-
-
-def _part_row(item, gross):
-    colour = SEVERITY_COLOURS.get(item["severity"], "#999")
-    share = item["est"] / gross * 100
-    return (f'<tr><td>{PART_ICONS.get(item["part"], "🔧")} <b>{_title(item["part"])}</b></td><td>{_title(item["type"])}</td>'
-            f'<td><span class="sev-dot" style="background:{colour}"></span>{_title(item["severity"])}</td><td class="n">{inr(item["parts_cost"])}</td><td class="n">{inr(item["labour"])}</td>'
-            f'<td class="n"><b>{inr(item["est"])}</b></td><td><div class="share"><div class="share-bar"><i style="width:{share:.0f}%"></i></div><span>{share:.0f}%</span></div></td></tr>')
-
-
-def financial_summary(claim, rails):
-    garage_bill, depreciation = full_garage_bill(claim)
-    excess = min(claim["excess"], claim["gross"])
-    return ('<div class="fgrid">' + _cell("Gross garage repair", inr(garage_bill)) + _cell("Depreciation", "−" + inr(depreciation)) + _cell("Policy deductible", "−" + inr(excess)) + "</div>"
-            f'<div class="callout"><div class="lbl">Net claim value</div><div class="big">{inr(claim["net"])}</div></div>'
-            f'<div class="callout"><div class="lbl">Approved settlement band ({rails["lo"]*100:.0f}% – {rails["hi"]*100:.0f}%)</div><div class="big">{inr(claim["lo"])} – {inr(claim["hi"])}</div></div>')
-
-
-def _cell(label, value):
-    return f'<div class="fcell"><div class="lbl">{label}</div><div class="val">{value}</div></div>'
-
-
-def savings_card(claim):
-    """Compares a normal garage repair with the instant cash offer."""
-    garage_bill, _ = full_garage_bill(claim)
-    offer = claim["offer"]
-    saved = max(0, garage_bill - offer)
-    saved_percent = round((saved / (garage_bill or 1)) * 100)
-    offer_percent = min(100, round((offer / (garage_bill or 1)) * 100))
-    note = tr("Traditional garage repair benchmark includes undepreciated parts + workshop labour. Auto-Settle provides 75%–90% instant cash, saving the insurer physical surveyor travel (~₹3,500) and garage markups while eliminating 10–14 days customer delay.",
-              "पारंपरिक गैराज मरम्मत में बिना घिसाई के नए पुर्जे व मरम्मत खर्च शामिल हैं। ऑटो-सेटल 75%-90% नकद भुगतान करता है, जिससे बीमा कंपनी का सर्वेयर व गैराज कमीशन बचता है।")
-    return ('<div class="savings-card">'
-            f'<div class="savings-header"><span class="savings-title">💰 {tr("Customer & Insurer Savings Analysis", "वित्तीय एवं समय बचत विश्लेषण")}</span>'
-            f'<span class="savings-badge">{tr("Save", "बचत")} {inr(saved)} ({saved_percent}%) &amp; {tr("10–14 Days", "10–14 दिन")}</span></div>'
-            f'<div class="sbar-row"><span class="sbar-lbl">{tr("Traditional Garage Repair:", "पारंपरिक गैराज मरम्मत:")}</span>'
-            '<div class="sbar-track"><div class="sbar-fill garage" style="width:100%"></div></div>'
-            f'<span class="sbar-val">{inr(garage_bill)} &nbsp;·&nbsp; {tr("10–14 days in workshop", "10–14 दिन प्रतीक्षा")}</span></div>'
-            f'<div class="sbar-row"><span class="sbar-lbl">{tr("Auto-Settle Instant Cash:", "त्वरित नकद निपटान:")}</span>'
-            f'<div class="sbar-track"><div class="sbar-fill instant" style="width:{offer_percent}%"></div></div>'
-            f'<span class="sbar-val" style="color:var(--ok)">{inr(offer)} &nbsp;·&nbsp; {tr("Instant UPI (<60s)", "तुरंत UPI (<60s)")}</span></div>'
-            f'<div class="savings-note">⚡ <b>{tr("How savings are calculated:", "बचत की गणना:")}</b> {note}</div></div>')
-
-
-def payout_card(receipt):
-    return f"""
-<div class="gpay-card">
-  <div class="gpay-check-wrap">
-    <svg class="gpay-check-svg" viewBox="0 0 52 52">
-      <circle class="gpay-circle" cx="26" cy="26" r="24"/>
-      <path class="gpay-check" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
-    </svg>
-  </div>
-  <div class="gpay-status-badge">● {tr("INSTANT UPI SETTLEMENT SUCCESS", "त्वरित UPI निपटान सफल")}</div>
-  <div class="gpay-amount">{inr(receipt['amt'])}</div>
-  <div class="gpay-sub">{tr("Transferred to", "प्राप्तकर्ता:")} <b>{escape(receipt['to'])}</b></div>
-  
-  <div class="gpay-divider"></div>
-  
-  <div class="gpay-details-grid">
-    <div class="gpay-col">
-      <span class="gpay-label">{tr("TRANSACTION REF", "लेन-देन संदर्भ")}</span>
-      <span class="gpay-val">{receipt['id']}</span>
-    </div>
-    <div class="gpay-col">
-      <span class="gpay-label">{tr("SETTLEMENT SPEED", "निपटान गति")}</span>
-      <span class="gpay-val" style="color:var(--ok)">⚡ {tr("42 Seconds", "42 सेकंड")}</span>
-    </div>
-    <div class="gpay-col">
-      <span class="gpay-label">{tr("CLAIM FILE ID", "दावा संदर्भ")}</span>
-      <span class="gpay-val">{st.session_state.get('cid', 'C1')}</span>
-    </div>
-    <div class="gpay-col">
-      <span class="gpay-label">{tr("ADMIN SAVINGS", "प्रशासनिक बचत")}</span>
-      <span class="gpay-val" style="color:var(--ok)">{inr(receipt['saved'])}</span>
-    </div>
-  </div>
-  
-  <div class="gpay-badge-footer">
-    <span>🛡️ {tr("Designed around IRDAI Minor Motor Claims Workflow", "आईआरडीएआई मोटर दावा कार्यप्रवाह अनुरूप")}</span> &nbsp;·&nbsp; <span>{tr("Zero Workshop Downtime", "शून्य गैराज प्रतीक्षा")}</span>
-  </div>
-</div>
-"""
+def receipt_card(receipt):
+    rows = (_row(tr("Sent to", "प्राप्तकर्ता"), escape(receipt["to"])) + _row(tr("Claim", "दावा"), escape(receipt["claim"]))
+            + _row(tr("Reference", "संदर्भ"), receipt["id"]) + _row(tr("Date", "तारीख"), receipt["ts"]))
+    return f'''<div class="paid"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M14 27l8 8 16-17"/></svg>
+<h2>{tr("Paid", "भुगतान हुआ")}</h2><strong>{inr(receipt["amt"])}</strong></div>
+<dl class="bill receipt">{rows}</dl><p class="small">{tr("This is a demo. No real money was sent.", "यह डेमो है। असली पैसा नहीं भेजा गया।")}</p>'''
 
 
 def receipt_text(receipt):
-    return f"""====================================================
-           AUTO-SETTLE AI · CLAIMS SETTLEMENT RECEIPT
-====================================================
-Claim Reference    : {st.session_state.get('cid', 'C1')}
-Transaction ID     : {receipt['id']}
-Date & Time        : {receipt['ts']}
-Beneficiary UPI    : {receipt['to']}
-Payment Mode       : Instant UPI (Touchless STP)
-Settlement Status  : SUCCESS / CREDITED (42s)
-----------------------------------------------------
-VALUATION & FINANCIAL BREAKDOWN
-----------------------------------------------------
-Gross Garage Repair   : {inr(receipt['garage'])}
-Depreciation & Excess : Deducted as per policy terms
-Insurer Savings       : {inr(receipt['saved'])}
-----------------------------------------------------
-FINAL CASH SETTLEMENT : {inr(receipt['amt'])}
-====================================================
-This is an electronically generated settlement voucher 
-prototype designed around IRDAI minor motor claim workflows.
-===================================================="""
+    lines = [
+        (tr("Claim", "दावा"), receipt["claim"]),
+        (tr("Reference", "संदर्भ"), receipt["id"]),
+        (tr("Date", "तारीख"), receipt["ts"]),
+        (tr("Sent to", "प्राप्तकर्ता"), receipt["to"]),
+        (tr("Repair estimate", "मरम्मत का अनुमान"), inr(receipt["garage"])),
+        (tr("Cash paid", "नकद भुगतान"), inr(receipt["amt"])),
+    ]
+    note = tr("Demo receipt. No real money was sent.", "डेमो रसीद। असली पैसा नहीं भेजा गया।")
+    return "AUTO-SETTLE AI\n\n" + "\n".join(f"{label}: {value}" for label, value in lines) + f"\n\n{note}\n"

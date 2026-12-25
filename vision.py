@@ -118,14 +118,6 @@ def _ask_anthropic(prompt, photo, cfg):
     return r.content[0].text
 
 
-def translate_hi(text, cfg=None):
-    """Translate to Hindi; if the model fails, keep the English."""
-    try:
-        return ask_llm("Translate to Hindi (Devanagari). Keep every rupee amount and digit unchanged. Output only the translation: " + text, cfg=cfg).strip()
-    except Exception:
-        return text
-
-
 # Reading the reply
 
 

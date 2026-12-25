@@ -1,6 +1,6 @@
 """Default rules, the AI models set in secrets, and the admin password."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import streamlit as st
 
@@ -19,6 +19,14 @@ class Settings:
     rails: dict
     policy: dict
     is_admin: bool = False
+    backup_models: list = field(default_factory=list)  # tried in order if the first model fails
+
+
+def customer_settings():
+    """Default rules and the first AI model; the other models are backups, since customers don't pick one."""
+    profiles = st.session_state.profiles
+    configured = [profile for profile in profiles.values() if profile is not None] or [None]
+    return Settings(configured[0], DEFAULT_RAILS, DEFAULT_POLICY, backup_models=configured[1:])
 
 
 def admin_password():

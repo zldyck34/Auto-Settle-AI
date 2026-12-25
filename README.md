@@ -38,21 +38,21 @@ Automatic escalation to human surveyors triggers instantly upon:
 - Duplicate photo detection using cryptographic SHA-256 image fingerprinting.
 - Lapsed policy or excessive claim frequency ($>3$ claims in 12 months).
 
-### 4. 💳 Fintech-Grade UPI Settlement & Settlement Receipt
-- **Google Pay / PhonePe-Style Animated Payout Card:** Real-time hardware-accelerated SVG checkmark and emerald ambient glow.
-- **One-Click Pre-Filled Demo VPA:** Fast, foolproof live judging demo (`rahul.demo@okhdfcbank`).
-- **Official Voucher:** Generates a digital claims settlement voucher designed around IRDAI minor motor claim workflows with unique IMPS transaction IDs.
+### 4. 💳 One Step at a Time
+- The customer sees one screen per step: **photo → offer → paid**. The offer sits beside the photo, where each damaged part carries its repair price.
+- The price breakdown, bargaining chat and garage option open on request.
+- UPI payment is simulated. A demo UPI ID (`rahul.demo@okhdfcbank`) is filled in, and a receipt can be downloaded.
 
-### 5. 📊 Before vs. After Savings Analytics
-- Interactive comparative visualization contrasting the **traditional 10–14 day workshop route (₹8,295)** against the **instant Auto-Settle cash route (₹4,859)**, demonstrating direct savings of **₹3,436 (41%)** for the insurer and zero downtime for the car owner.
+### 5. 📊 Garage Bill Comparison for the Insurer
+- *Insurer details* on a claim shows the garage bill with new parts (door demo: ₹8,295) and what the cash offer (₹4,859) saves against it (**₹3,436, 41%**), with AI confidence, risk score and the approved range.
 
-### 6. 🔍 Enterprise Adjuster Console (Dual-Portal Experience)
-- **Executive KPI Strip:** Live metrics for total claims, straight-through rate (STP %), average turnaround time (<60s), and cumulative insurer savings.
-- **Status Filter Pills:** Segmented queue view for *All*, *Needs Review*, *Open*, and *Settled*.
-- **Side-by-Side Review Workbench:** Split-screen interface showing the damaged photo with annotated bounding boxes on the left, escalation flags on the right, and one-click *Approve Payout* / *Reject Claim* overrides.
+### 6. 🔍 Claims Desk for the Adjuster
+- Claims waiting for a decision come first, with the photo (when available), the reasons and *Approve* / *Decline*.
+- Below them: totals, a breakdown by outcome and a filterable list of all claims.
+- Offer limits, policy details and the AI model are set in *Rules and AI models*. Customers don't choose a model: the first one in the secrets is used, and the others are tried if it fails.
 
-### 7. 🌐 India-First Bilingual Interface
-- Instant navbar segmented pill toggle switching seamlessly between **English** and **हिंदी** across all claims, buttons, and receipts.
+### 7. 🌐 English and Hindi
+- One button switches every customer screen, chat reply and receipt between **English** and **हिंदी**. Chat replies are translated by fixed text, not by AI, so amounts can't change.
 
 ### 8. 🛡️ 100% Offline Demo Safety Net
 - Pre-bundled with 3 authentic vehicle damage photo cases (`demo_bumper_scrape.jpg`, `demo_door_dent.jpg`, `demo_severe_crash.jpg`) that execute end-to-end in **1 click with zero dependency on external APIs or venue Wi-Fi**.
@@ -99,19 +99,10 @@ Automatic escalation to human surveyors triggers instantly upon:
 
 You can test the full pipeline directly on the **[Live Deployed App](https://auto-settle-ng434.streamlit.app/)**:
 
-1. **Test STP Instant Payout:**
-   - In the **New Claim** tab, open `⚡ Pre-filled sample cases`.
-   - Click **Run Demo** on **Case 1: Bumper Corner Scrape** for a minor scrape (Instant offer ~₹471), or **Case 2: Door Panel Deep Crease** for multi-part valuation with 41% savings (Instant offer ~₹4,859 vs ₹8,295 traditional garage).
-   - Review the damage bounding box, the cost breakdown, and the savings comparison.
-   - Click **⚡ Accept & Disburse Now** $\to$ see the PhonePe-style animated payout card $\to$ click **Download Official Settlement Receipt**.
-2. **Test Safety Guardrails & Underwriter Escalation:**
-   - Click **🔄 Run Next Claim Demo**.
-   - Click **Run Demo** on **Case 3: Severe Front Collision**.
-   - Observe how the AI flags structural fracture and shattered headlight, freezes straight-through payout, and routes the claim for surveyor inspection.
-3. **Test the Enterprise Adjuster Workbench & Counteroffer:**
-   - Switch on the **Admin mode** toggle in the top navbar.
-   - Click the **Adjuster dashboard** tab to inspect the live KPI strip and review the side-by-side inspection workbench with Approve/Reject actions.
-   - Expand the **💬 Discuss Offer / Counteroffer** section to test bounded interactive negotiation.
+1. **Get paid:** under *Or try an example*, press **Try this** on *Bumper scrape* (offer ₹471) or *Door dent* (offer ₹4,859). Open *How we got this price*, then press **Accept**.
+2. **Bargain:** start *Door dent* again, open *Ask for more* and ask for a higher amount.
+3. **See a claim go to a person:** press **Try this** on *Front crash*. The app makes no offer and explains why.
+4. **Decide as the insurer:** press **Insurer login**, enter the admin password, and approve or decline the claim on the *Claims desk*.
 
 ---
 
@@ -141,16 +132,17 @@ pytest -v
 
 ### Where Things Are
 ```text
-app.py              starts the app and picks the tabs
+app.py              starts the app and picks the pages
 core.py             pricing rules, safety checks and negotiation
 vision.py           asks the AI about the photo and reads its reply
 claims_db.py        saves claims and the audit trail
 photos.py           photo quality, resizing and damage boxes
 settings.py         default rules, AI models from secrets, admin password
-language.py         English / Hindi switch
+language.py         English / Hindi text, chat replies and reasons
 sample_cases.py     the three offline demo claims
-screens/            one file per page, plus the top bar, login and HTML cards
+screens/            one file per step or page, plus the top bar and login
 assets/style.css    page design
+static/             the Anek Devanagari font (SIL Open Font License)
 samples/            demo photos
 test_*.py           tests
 ```

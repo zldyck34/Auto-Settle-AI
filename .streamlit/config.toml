@@ -1,10 +1,16 @@
 [theme]
 base = "light"
-primaryColor = "#A72218"
-backgroundColor = "#E9E7E0"
-secondaryBackgroundColor = "#F6F1EA"
-textColor = "#2B1A17"
+primaryColor = "#0B4EA2"
+backgroundColor = "#EDF1F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#14202E"
+borderColor = "#C3CDD9"
+baseRadius = "8px"
+showWidgetBorder = true
+font = "Anek, sans-serif"
 
 [client]
 toolbarMode = "viewer"
 
+[server]
+enableStaticServing = true  # serves the font in static/

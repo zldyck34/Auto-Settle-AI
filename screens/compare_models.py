@@ -9,8 +9,8 @@ from photos import to_jpeg
 
 
 def show():
-    st.markdown("#### Compare AI models on the same photo")
-    st.caption("Add models in the sidebar, upload a test photo, tick the parts that are truly damaged, and run. Repeat with several photos for averages.")
+    st.markdown("### Compare AI models on the same photo")
+    st.caption("Add models in the Rules and AI models tab, upload a test photo, tick the parts that are truly damaged, and run. Repeat with several photos for averages.")
     profiles = st.session_state.profiles
     upload = st.file_uploader("Test photo", type=["jpg", "jpeg", "png", "webp"], key="cmpu")
     damaged_parts = st.multiselect("Parts that are truly damaged (enables accuracy scores)", list(core.PARTS))
