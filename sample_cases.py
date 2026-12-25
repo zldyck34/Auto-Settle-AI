@@ -38,7 +38,7 @@ SAMPLE_CASES = {
     "sample_crash": {
         "title": "Front crash",
         "title_hi": "सामने की टक्कर",
-        "desc": "Too serious for the app, so a person checks it",
+        "desc": "Too serious, so a person checks it",
         "desc_hi": "गंभीर नुकसान, जाँच कोई व्यक्ति करेगा",
         "path": os.path.join(SAMPLE_DIR, "demo_severe_crash.jpg"),
         "claimed": "bumper",

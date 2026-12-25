@@ -2,13 +2,16 @@
 import streamlit as st
 
 from language import is_hindi, switch_language, tr
+from screens import my_claims
 from screens.logo import LOGO
 
 
 def show():
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
-        st.markdown(f'<div class="brand">{LOGO}<b>Auto-Settle AI</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="brand">{LOGO}<b>Auto-Settle AI</b><span class="demo">{tr("Demo, no real money", "डेमो, असली पैसा नहीं")}</span></div>', unsafe_allow_html=True)
         with st.container(key="topbar_actions", horizontal=True, horizontal_alignment="right", gap="small"):
+            if not st.session_state.get("admin_on"):
+                my_claims.show_menu()
             st.button("English" if is_hindi() else "हिंदी", key="language", on_click=switch_language)
             if st.session_state.get("admin_on"):
                 label = tr("Log out", "लॉग आउट") if st.session_state.get("is_admin") else tr("Back", "वापस")

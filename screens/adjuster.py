@@ -10,6 +10,7 @@ from core import inr
 from language import PARTS_HI, tr, word
 from sample_cases import SAMPLE_CASES
 from screens.claim_details import duration
+from screens.icons import heading
 from screens.photo_view import damage_photo, file_url
 
 # state saved in claims_db: (English, Hindi, colour)
@@ -43,7 +44,7 @@ def show_dashboard():
 def _show_review(entry, i):
     """Photo on the left, reasons and the approve/decline buttons on the right."""
     claim_id = entry["id"]
-    photo, decision = st.columns([1.2, 1], gap="large")
+    photo, decision = st.columns([1, 1.5], gap="large")
     with photo:
         _show_claim_photo(entry)
     with decision:
@@ -89,7 +90,7 @@ def _count(queue, state):
 
 
 def _show_totals(queue):
-    st.markdown("### " + tr("All claims", "सभी दावे"))
+    st.markdown("### " + tr("Overview", "सारांश"))
     instant = _count(queue, "Auto-settled")
     times = [entry["seconds"] for entry in queue if entry.get("state") == "Auto-settled" and "seconds" in entry]
     facts = [
@@ -103,11 +104,12 @@ def _show_totals(queue):
     counts = {state: _count(queue, state) for state in STATES}
     bars = "".join(f'<div class="row"><span>{tr(english, hindi)}</span><div class="track"><i class="{colour}" style="width:{counts[state] / max(1, *counts.values()):.0%}"></i></div><b>{counts[state]}</b></div>'
                    for state, (english, hindi, colour) in STATES.items())
-    st.markdown(f'<dl class="facts">{cells}</dl><div class="compare outcomes"><h3>{tr("Claims by outcome", "नतीजे के अनुसार दावे")}</h3>{bars}</div>', unsafe_allow_html=True)
+    st.markdown(f'<dl class="facts">{cells}</dl><div class="card outcomes">{heading("chart", tr("Claims by outcome", "नतीजे के अनुसार दावे"))}<div class="bars">{bars}</div></div>', unsafe_allow_html=True)
 
 
 def _show_all_claims(queue):
-    names = {None: tr("All claims", "सभी दावे"), **{state: tr(english, hindi) for state, (english, hindi, _) in STATES.items()}}
+    queue = [entry for entry in queue if entry.get("state") != "Needs review"]  # those are at the top of the page
+    names = {None: tr("Everything else", "बाकी सभी"), **{state: tr(english, hindi) for state, (english, hindi, _) in STATES.items() if state != "Needs review"}}
     chosen = st.selectbox(tr("Show", "दिखाएं"), list(names), format_func=names.get, key="q_filter_choice")
     claims = [entry for entry in reversed(queue) if chosen is None or entry.get("state") == chosen]
     if not claims:

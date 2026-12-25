@@ -20,24 +20,22 @@ STATUS = {
 }
 
 
-def show_list():
+def show_menu():
+    """The "My claims" button in the top bar."""
     entries = [entry for entry in map(claims_db.find_by_code, reversed(_photos())) if entry]
-    if entries:
-        st.markdown("### " + tr("Your claims", "आपके दावे"))
+    label = tr("My claims", "मेरे दावे") + (f" ({len(entries)})" if entries else "")
+    with st.container(key="my_claims_menu"), st.popover(label):
         for entry in entries:
-            label = f"{entry['code']}: {tr(*STATUS.get(entry['state'], (entry['state'],) * 2))}"
-            if st.button(label, key="open_" + entry["code"], width="stretch"):
+            text = f"{entry['code']}: {tr(*STATUS.get(entry['state'], (entry['state'],) * 2))}"
+            if st.button(text, key="open_" + entry["code"], width="stretch"):
                 _open(entry)
-
-
-def show_lookup():
-    with st.expander(tr("Already made a claim? Check its status", "पहले दावा किया है? स्थिति देखें")), st.form("track", border=False):
-        code = st.text_input(tr("Claim number", "दावा संख्या"), placeholder="C1-AB2D", key="track_code")
-        if st.form_submit_button(tr("Show my claim", "मेरा दावा दिखाएं"), key="track"):
-            entry = claims_db.find_by_code(code)
-            if entry:
-                _open(entry)
-            st.error(tr("We can't find that claim number. It looks like C1-AB2D.", "यह दावा संख्या नहीं मिली। यह C1-AB2D जैसी होती है।"))
+        with st.form("track", border=False):
+            code = st.text_input(tr("Find a claim by its number", "दावा संख्या से खोजें"), placeholder="C1-AB2D", key="track_code")
+            if st.form_submit_button(tr("Show claim", "दावा दिखाएं"), key="track", width="stretch"):
+                entry = claims_db.find_by_code(code)
+                if entry:
+                    _open(entry)
+                st.error(tr("We can't find that claim number. It looks like C1-AB2D.", "यह दावा संख्या नहीं मिली। यह C1-AB2D जैसी होती है।"))
 
 
 def _photos():

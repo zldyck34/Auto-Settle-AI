@@ -81,12 +81,10 @@ def _show_photo_step(settings):
             upload = _show_upload(settings, cover)
         with picture:
             _show_picture(upload)
-    my_claims.show_list()
     with st.container(key="examples"):
-        st.markdown("### " + tr("Or try an example", "या कोई उदाहरण आज़माएं"))
+        st.markdown("### " + tr("Try an example", "कोई उदाहरण आज़माएं"))
         _show_examples(settings)
     _show_manual_entry(settings)
-    my_claims.show_lookup()
 
 
 def _show_upload(settings, cover):
@@ -136,9 +134,11 @@ def _show_photo_quality(quality):
 
 def _show_examples(settings):
     for column, (key, case) in zip(st.columns(len(SAMPLE_CASES)), SAMPLE_CASES.items()):
-        with column:
+        with column, st.container(key="example_" + key):
             st.markdown(f'<div class="example"><img src="{file_url(case["path"])}" alt=""></div>', unsafe_allow_html=True)
-            if st.button(tr(case["title"], case["title_hi"]), key="btn_" + key, help=tr(case["desc"], case["desc_hi"]), width="stretch"):
+            started = st.button(tr(case["title"], case["title_hi"]), key="btn_" + key, width="stretch")
+            st.caption(tr(case["desc"], case["desc_hi"]))
+            if started:
                 _start_sample_case(settings, key, case)
 
 

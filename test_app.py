@@ -220,5 +220,6 @@ def test_customer_can_pick_the_model(page, monkeypatch):
 def test_claim_shows_the_full_detail(page):
     click(page, "btn_sample_door")
     text = text_of(page)
-    for shown in ("92%", "₹8,295", "−₹817", "−₹1,000", "₹6,478", "₹4,859 to ₹5,830", "₹3,672", "₹1,600", "70%", "Insurer saves ₹3,436 (41%)", "₹6,219 and ₹6,737"):
+    for shown in ("92%", "₹8,295", "₹817", "−₹1,000", "₹6,478", "₹4,859 to ₹5,830", "₹3,672", "₹1,600", "70%", "Insurer saves ₹3,436 (41%)", "₹6,219 to ₹6,737"):
         assert shown in text, shown
+    assert text.count("₹4,859") <= 5  # offer, button, chat, approved range and comparison: nowhere else

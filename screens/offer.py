@@ -20,12 +20,12 @@ def show(claim, settings):
             _show_cash_offer(claim)
         with st.expander(tr("Ask for more", "ज़्यादा राशि माँगें"), expanded=len(st.session_state.chat) > 1):
             _show_chat(claim, settings)
-        with st.expander(tr("Repair at a garage instead", "इसके बजाय गैराज में मरम्मत")):
-            _show_garage_option(claim)
     claim_details.show(claim, settings.rails)
+    with st.container(key="card_compare"):
+        claim_details.show_comparison(claim)
+        _garage_button(claim)
     if settings.is_admin:
-        with st.expander("Insurer details"):
-            cards.show_insurer_details(claim, settings.rails)
+        cards.show_insurer_details(claim, settings.rails)
 
 
 def _show_cash_offer(claim):
@@ -39,15 +39,13 @@ def _show_cash_offer(claim):
         claims_db.log("DECISION", f"SETTLED at {inr(claim['offer'])} (Instant Cash Settlement)")
         payment.pay(claim, upi_id)
         st.rerun()
-    payment.show_demo_note()
+    payment.demo_note()
     if not claim.get("approved"):
         st.caption(tr("Passed the photo, policy and repeat-claim checks.", "फोटो, पॉलिसी और दोहरे दावे की जाँच में सही पाया गया।"))
 
 
-def _show_garage_option(claim):
-    st.markdown(tr(f"Your claim is worth **{inr(claim['net'])}** towards a garage repair, which is more than the cash offer. A person checks the car first, so it takes longer.",
-                   f"गैराज में मरम्मत के लिए आपके दावे का मूल्य **{inr(claim['net'])}** है, जो नकद प्रस्ताव से अधिक है। पहले कोई व्यक्ति कार की जाँच करेगा, इसलिए समय ज़्यादा लगेगा।"))
-    if st.button(tr("Ask for an inspection", "जाँच का अनुरोध करें"), key="garage", width="stretch"):
+def _garage_button(claim):
+    if st.button(tr("Ask for an inspection instead", "इसके बजाय जाँच का अनुरोध करें"), key="garage"):
         claim["status"] = "escalated"
         claim["flags"].append("Customer requested in-person surveyor inspection over cash settlement")
         claims_db.update_claim(st.session_state.cid, state="Needs review", detail="ESCALATED: In-person surveyor requested")

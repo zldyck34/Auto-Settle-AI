@@ -22,9 +22,9 @@ def show(claim, settings):
             _show_receipt(st.session_state.receipt)
         else:
             _show_payout_form(claim)
-    claim_details.show(claim, settings.rails)
-    if settings.is_admin:
-        with st.expander("Insurer details"):
+    with st.expander(tr("Claim details", "दावे का विवरण")):
+        claim_details.show(claim, settings.rails)
+        if settings.is_admin:
             cards.show_insurer_details(claim, settings.rails)
 
 
@@ -39,8 +39,9 @@ def check_upi(upi_id):
     return False
 
 
-def show_demo_note():
-    st.caption(tr("This is a demo. No real money is sent.", "यह डेमो है। असली पैसा नहीं भेजा जाता।"))
+def demo_note():
+    """Only shown on phones, where the top bar has no room for its "Demo" label."""
+    st.markdown(f'<p class="small phone-only">{tr("Demo, no real money", "डेमो, असली पैसा नहीं")}</p>', unsafe_allow_html=True)
 
 
 def _show_payout_form(claim):
@@ -51,7 +52,7 @@ def _show_payout_form(claim):
         if st.button(tr(f"Get {inr(claim['amount'])}", f"{inr(claim['amount'])} पाएं"), type="primary", key="pay", width="stretch") and check_upi(upi_id):
             pay(claim, upi_id)
             st.rerun()
-        show_demo_note()
+        demo_note()
 
 
 def pay(claim, upi_id):
@@ -79,8 +80,8 @@ def _show_receipt(receipt):
     start_over_button()
 
 
-def start_over_button():
-    if st.button(tr("Start another claim", "नया दावा शुरू करें"), key="start_over", type="primary", width="stretch"):
+def start_over_button(kind="primary"):
+    if st.button(tr("Start another claim", "नया दावा शुरू करें"), key="start_over", type=kind, width="stretch"):
         for key in ("claim", "receipt", "img", "code"):
             st.session_state.pop(key, None)
         st.rerun()

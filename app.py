@@ -18,18 +18,15 @@ load_model_profiles()
 
 def customer_pages():
     new_claim.show(customer_settings())
-    with st.expander(tr("How it works", "यह कैसे काम करता है")):
-        how_it_works.show()
 
 
 def insurer_pages():
-    desk, claim, audit, compare, rules, about = st.tabs([
+    desk, claim, audit, compare, rules = st.tabs([
         tr("Claims desk", "दावा डेस्क"),
         tr("New claim", "नया दावा"),
         tr("Audit trail", "ऑडिट ट्रेल"),
         tr("Compare models", "मॉडल तुलना"),
         tr("Rules and AI models", "नियम और एआई मॉडल"),
-        tr("How it works", "यह कैसे काम करता है"),
     ])
     with rules:  # first, because the other tabs use these settings
         settings = admin_login.show_admin_settings()
@@ -41,8 +38,6 @@ def insurer_pages():
         adjuster.show_audit_trail()
     with compare:
         compare_models.show()
-    with about:
-        how_it_works.show()
 
 
 top_bar.show()
@@ -51,3 +46,6 @@ if st.session_state.get("admin_on"):
     insurer_pages()
 else:
     customer_pages()
+
+with st.container(key="footer"), st.expander(tr("How it works and what this demo assumes", "यह कैसे काम करता है और डेमो की मान्यताएं")):
+    how_it_works.show()

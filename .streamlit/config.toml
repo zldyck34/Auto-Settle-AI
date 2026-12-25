@@ -1,16 +1,16 @@
 [theme]
 base = "dark"
 primaryColor = "#FFC46B"
-backgroundColor = "#17182E"
-secondaryBackgroundColor = "#272946"
-textColor = "#F3F2FB"
-borderColor = "#363960"
-baseRadius = "12px"
+backgroundColor = "#0E1019"
+secondaryBackgroundColor = "#1D2130"
+textColor = "#ECEEF6"
+borderColor = "#2A2F42"
+baseRadius = "10px"
 showWidgetBorder = true
-font = "Anek, sans-serif"
+font = "Plex, sans-serif"
 
 [client]
 toolbarMode = "viewer"
 
 [server]
-enableStaticServing = true  # serves the font in static/
+enableStaticServing = true  # serves the fonts in static/

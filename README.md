@@ -42,7 +42,7 @@ Automatic escalation to human surveyors triggers instantly upon:
 - The customer sees one screen per step: **photo → offer → paid**. The offer sits beside the photo, where each damaged part carries its repair price.
 - The bargaining chat and garage option open on request, and the full detail sits below.
 - UPI payment is simulated. A demo UPI ID (`rahul.demo@okhdfcbank`) is filled in, and a receipt can be downloaded.
-- Every claim has a number such as `C4-7KQ2`. Customers use it to come back, see the adjuster's decision and accept an approved offer.
+- Every claim has a number such as `C4-7KQ2`. Customers enter it under *My claims* to come back, see the adjuster's decision and accept an approved offer.
 
 ### 5. 📊 Full Detail Under Every Claim
 - **What the AI found:** each part with its damage and severity, the AI's notes, and a certainty meter with the minimum needed for an instant offer.
@@ -103,9 +103,9 @@ Automatic escalation to human surveyors triggers instantly upon:
 
 You can test the full pipeline directly on the **[Live Deployed App](https://auto-settle-ng434.streamlit.app/)**:
 
-1. **Get paid:** under *Or try an example*, press **Try this** on *Bumper scrape* (offer ₹471) or *Door dent* (offer ₹4,859). Scroll down for the full price detail, then press **Accept**.
+1. **Get paid:** under *Try an example*, press *Bumper scrape* (offer ₹471) or *Door dent* (offer ₹4,859). Scroll down for the full price detail, then press **Accept**.
 2. **Bargain:** start *Door dent* again, open *Ask for more* and ask for a higher amount.
-3. **See a claim go to a person:** press **Try this** on *Front crash*. The app makes no offer and explains why.
+3. **See a claim go to a person:** press *Front crash*. The app makes no offer and explains why.
 4. **Decide as the insurer:** press **Insurer login**, enter the admin password, and approve or decline the claim on the *Claims desk*.
 
 ---
@@ -146,7 +146,7 @@ language.py         English / Hindi text, chat replies and reasons
 sample_cases.py     the three offline demo claims
 screens/            one file per step or page, plus the top bar and login
 assets/style.css    page design
-static/             the Anek Devanagari font, for English and Hindi (SIL Open Font License)
+static/             the IBM Plex Sans font, for English and Hindi (SIL Open Font License)
 samples/            demo photos
 test_*.py           tests
 ```
