@@ -13,7 +13,8 @@ import requests
 from core import PARTS, damaged_items, valid_box
 
 MAX_TOKENS = 2500  # generous: thinking models spend part of this budget before answering
-BUSY_WORDS = ("429", "quota", "rate", "exhausted", "overloaded", "busy")
+BUSY_WORDS = ("429", "quota", "rate limit", "rate_limit", "exhausted", "overloaded", "busy")
+REQUEST_SECONDS = 60  # longest wait for one reply; a model's "timeout" setting overrides it
 
 VISION_PROMPT = ("You are a careful motor-insurance vehicle damage inspector. Examine the WHOLE image systematically, area by area (front bumper, grille, bonnet, both fenders, headlights, doors, mirrors, windshield, wheels and tyres, rear). List EVERY visibly damaged, torn or missing part in items, including partly visible ones, and do not stop at the most obvious damage. Return ONLY JSON: "
   '{"part": one of %s, "type": one of dent|scratch|crack|broken, "severity": one of minor|moderate|severe, '
@@ -86,17 +87,20 @@ def _ask_openai(prompt, photo, cfg):
     if "openrouter" in base_url.lower():
         headers = {"HTTP-Referer": "https://auto-settle-ng434.streamlit.app", "X-Title": "Auto-Settle AI"}
     client = OpenAI(api_key=cfg.get("key") or cfg.get("api_key") or "", base_url=base_url,
-                    default_headers=headers, timeout=60.0)
+                    default_headers=headers, timeout=cfg.get("timeout", REQUEST_SECONDS), max_retries=0)  # retries are handled below
 
     request = {"model": cfg["model"], "messages": [{"role": "user", "content": content}], "max_tokens": MAX_TOKENS}
     if "gemini" in str(cfg.get("model", "")).lower():
         request["reasoning_effort"] = "low"  # cuts the thinking time a lot
-    for attempt in range(3):
+    attempts = 3
+    if cfg.get("timeout"):
+        attempts = 2  # another model is waiting to take over
+    for attempt in range(attempts):
         try:
             return client.chat.completions.create(**request).choices[0].message.content
         except Exception as e:
             error = str(e).lower()
-            if attempt == 2:
+            if attempt == attempts - 1:
                 raise
             if "reasoning_effort" in error:  # this model does not support the setting
                 request.pop("reasoning_effort", None)
@@ -113,7 +117,7 @@ def _ask_anthropic(prompt, photo, cfg):
     if photo:
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": photo}})
     content.append({"type": "text", "text": prompt})
-    r = anthropic.Anthropic(api_key=cfg.get("key") or None).messages.create(
+    r = anthropic.Anthropic(api_key=cfg.get("key") or None, timeout=cfg.get("timeout", REQUEST_SECONDS), max_retries=1).messages.create(
         model=cfg["model"], max_tokens=MAX_TOKENS, messages=[{"role": "user", "content": content}])
     return r.content[0].text
 

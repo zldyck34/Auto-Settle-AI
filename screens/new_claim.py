@@ -1,6 +1,7 @@
 """A claim from photo to payment. Shows one step at a time: photo, offer, paid."""
 import hashlib
 import json
+import time
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -15,6 +16,9 @@ from sample_cases import SAMPLE_CASES
 from screens import offer, payment, review
 from screens.loading import checking_photo
 from screens.photo_view import file_url, image_url
+
+SECONDS_BEFORE_NEXT_MODEL = 25
+_last_failure = {}  # AI model name: when it last failed, shared by all visitors
 
 UPLOAD_BOX_HINDI = """<style>
 [data-testid="stFileUploaderDropzone"] button p,[data-testid="stFileUploaderDropzoneInstructions"] span{font-size:0}
@@ -188,14 +192,31 @@ def _analyse_upload(settings, upload, claimed, cover):
 
 
 def _describe_damage(jpeg, settings):
-    """Ask the chosen AI model; if it fails, ask the backup models in turn."""
+    """Ask the chosen AI model; if it fails or is too slow, ask the backup models in turn."""
     models = [settings.model, *settings.backup_models]
+    models.sort(key=_failed_recently)  # keeps the order, but moves models that just failed to the end
     for model in models[:-1]:
         try:
-            return vision.analyse_image(jpeg, model)
+            return _ask(jpeg, {**model, "timeout": SECONDS_BEFORE_NEXT_MODEL})
         except Exception as e:
-            claims_db.log("AI_ERROR", f"Trying the next model: {e}")
-    return vision.analyse_image(jpeg, models[-1])
+            _last_failure[_name(model)] = time.time()
+            claims_db.log("AI_ERROR", f"{_name(model)} failed, trying the next model: {e}")
+    return _ask(jpeg, models[-1])
+
+
+def _ask(jpeg, model):
+    started = time.time()
+    finding = vision.analyse_image(jpeg, model)
+    claims_db.log("AI_TIME", f"{_name(model)} answered in {time.time() - started:.0f} seconds")
+    return finding
+
+
+def _name(model):
+    return model["model"] if model else "Default model"
+
+
+def _failed_recently(model):
+    return time.time() - _last_failure.get(_name(model), 0) < 600
 
 
 def _start_claim(settings, finding, claimed, flags=()):

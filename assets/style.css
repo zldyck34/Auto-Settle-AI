@@ -151,6 +151,9 @@
 .stApp .checking h2{font-size:2rem;margin:0 0 .5rem}
 .checking p{color:var(--soft);margin:0;max-width:36ch}
 
+.checking .late{color:var(--light);margin-top:.75rem;animation:appear .4s 20s both}  /* shown after 20 seconds */
+@keyframes appear{from{opacity:0}}
+
 /* Insurer pages */
 .st-key-login,[class*="st-key-review_"]{background:var(--panel);border-radius:22px;padding:1.5rem}
 [class*="st-key-review_"]{margin:.5rem 0}

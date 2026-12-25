@@ -103,6 +103,11 @@ def test_a_second_model_is_tried_when_the_first_fails(page, monkeypatch):
     page.run()
     upload_photo(page)
     assert page.session_state.claim["items"][0]["part"] == "door"
+    page.session_state["claim"] = None
+    page.run()
+    upload_photo(page)
+    failures = [e for e in claims_db.load()["log"] if e["ev"] == "AI_ERROR"]
+    assert len(failures) == 1  # the second photo goes straight to the working model
 
 
 def test_insurer_can_approve_a_claim(page, monkeypatch):

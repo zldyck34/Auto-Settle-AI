@@ -4,6 +4,7 @@ from html import escape
 
 import streamlit as st
 
+from language import tr
 from screens.logo import LOGO
 
 
@@ -18,7 +19,8 @@ def opening_html():
 @contextmanager
 def checking_photo(cover, title, text, photo_url):
     """Fill the placeholder `cover` until the work inside the `with` block is done."""
-    cover.markdown(f'<div class="checking" role="status"><div><div class="scan-photo"><img src="{photo_url}" alt=""><i></i></div><div>{LOGO}<h2>{escape(title)}</h2><p>{escape(text)}</p></div></div></div>', unsafe_allow_html=True)
+    late = tr("This is taking longer than usual. We are still working on it.", "इसमें सामान्य से ज़्यादा समय लग रहा है। काम अभी जारी है।")
+    cover.markdown(f'<div class="checking" role="status"><div><div class="scan-photo"><img src="{photo_url}" alt=""><i></i></div><div>{LOGO}<h2>{escape(title)}</h2><p>{escape(text)}</p><p class="late">{late}</p></div></div></div>', unsafe_allow_html=True)
     try:
         yield
     finally:

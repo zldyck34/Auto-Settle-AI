@@ -36,3 +36,16 @@ def test_score_precision_recall():
 
 def test_token_budget_is_generous():
     assert vision.MAX_TOKENS >= 2000
+
+
+def test_a_hanging_model_is_given_up_on_after_one_wait():
+    """The openai library retries by itself unless told not to, which tripled every wait."""
+    import socket
+    import time
+
+    with socket.create_server(("127.0.0.1", 0)) as silent:  # accepts the request but never answers
+        address = f"http://127.0.0.1:{silent.getsockname()[1]}/v1"
+        started = time.time()
+        with pytest.raises(Exception, match="timed out"):
+            vision.ask_llm("hello", cfg={"type": "openai", "model": "x", "key": "x", "base_url": address, "timeout": 1})
+    assert time.time() - started < 2.5
